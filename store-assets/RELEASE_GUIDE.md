@@ -60,6 +60,20 @@ New in 1.6.0
 
 ---
 
+## 0. Chrome Web Store Submission
+
+Portal: <https://chrome.google.com/webstore/devconsole>
+
+### Step-by-Step Upload
+
+1. Open the existing **KaTeXGPT** item (`maojnknofbadmhfkbllhpddhophjhblo`).
+2. Under **Package**, click **Upload new package** and select `dist/katexgpt-1.6.0-chrome.zip`.
+3. Under **Store listing**, update the description (same copy as Edge/AMO below) and upload the 4 refreshed `1280x800` screenshots from `store-assets/screenshots/`.
+4. Under **Privacy practices**, confirm permissions justification (`activeTab`, `clipboardWrite`, `storage`, and site access limited to the 7 supported AI platforms) and verify the Privacy Policy URL (`https://github.com/xMrPhede/KaTeXGPT/blob/main/privacy-policy.html`).
+5. Submit for review (optionally using a staged rollout percentage since v1.6.0 adds Copilot and NotebookLM host matches).
+
+---
+
 ## 1. Firefox Add-ons (AMO) Submission
 
 Portal: <https://addons.mozilla.org/developers/addon/submit/distribution>

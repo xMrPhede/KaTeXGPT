@@ -43,11 +43,14 @@ Thank you so much for supporting KaTeXGPT! Every coffee helps keep the extension
   - Claude (claude.ai)
   - DeepSeek (chat.deepseek.com)
   - Perplexity (perplexity.ai)
+  - Microsoft Copilot (copilot.com, m365.cloud.microsoft)
+  - NotebookLM (notebook.google.com)
 
   Funzionalità principali:
   - Copia con un clic: passa il mouse su qualsiasi equazione e clicca per copiarla in formato MathML pronto per Word.
   - Copia intera risposta per Word: copia testo formattato, formule inline e blocchi matematici insieme senza errori di impaginazione.
   - Modalità MathML e LaTeX: cambia formato dal popup tra MathML (Word e Google Docs) e LaTeX (Overleaf, Notion, Markdown) con delimitatori personalizzabili ($...$, $$...$$, \[...\]).
+  - Tempo risparmiato: vedi nel popup quante equazioni hai copiato e quanto tempo hai risparmiato rispetto a scriverle a mano in Word.
   - 100% locale e privato: nessun tracciamento, nessun server esterno, tutto avviene nel tuo browser.
   - Gratuito e open source (licenza MIT).
   ```
@@ -72,11 +75,14 @@ Thank you so much for supporting KaTeXGPT! Every coffee helps keep the extension
   - Claude (claude.ai)
   - DeepSeek (chat.deepseek.com)
   - Perplexity (perplexity.ai)
+  - Microsoft Copilot (copilot.com, m365.cloud.microsoft)
+  - NotebookLM (notebook.google.com)
 
   Funciones principales:
   - Copia en un clic: pasa el cursor sobre cualquier ecuación y haz clic para copiarla en MathML listo para Word.
   - Copia respuestas completas para Word: copia texto, encabezados y ecuaciones en línea o en bloque juntos sin perder el formato.
   - Modos MathML y LaTeX: cambia desde el menú entre MathML (Word y Google Docs) y LaTeX (Overleaf, Notion, Markdown) con delimitadores $...$, $$...$$ o \[...\].
+  - Tiempo ahorrado: consulta en el popup cuántas ecuaciones has copiado y cuánto tiempo has ahorrado frente a escribirlas a mano en Word.
   - 100% local y privado: sin rastreo ni servidores externos.
   - Gratis y de código abierto (licencia MIT).
   ```
@@ -101,11 +107,14 @@ Thank you so much for supporting KaTeXGPT! Every coffee helps keep the extension
   - Claude (claude.ai)
   - DeepSeek (chat.deepseek.com)
   - Perplexity (perplexity.ai)
+  - Microsoft Copilot (copilot.com, m365.cloud.microsoft)
+  - NotebookLM (notebook.google.com)
 
   Hauptfunktionen:
   - Ein-Klick-Kopie: Über eine beliebige Gleichung fahren und klicken, um Word-kompatibles MathML zu kopieren.
   - Ganze Antwort für Word kopieren: Text, Überschriften sowie Inline- und Blockformeln gemeinsam fehlerfrei übernehmen.
   - MathML- und LaTeX-Modus: Im Popup jederzeit zwischen MathML (Word & Google Docs) und LaTeX (Overleaf, Notion, Markdown) mit $...$, $$...$$ oder \[...\] wechseln.
+  - Gesparte Zeit: Sieh im Popup, wie viele Gleichungen du kopiert und wie viel Zeit du im Vergleich zum manuellen Tippen in Word gespart hast.
   - 100% lokal und privat: kein Tracking, keine externen Server.
   - Kostenlos und Open Source (MIT-Lizenz).
   ```
@@ -130,11 +139,14 @@ Thank you so much for supporting KaTeXGPT! Every coffee helps keep the extension
   - Claude (claude.ai)
   - DeepSeek (chat.deepseek.com)
   - Perplexity (perplexity.ai)
+  - Microsoft Copilot (copilot.com, m365.cloud.microsoft)
+  - NotebookLM (notebook.google.com)
 
   Fonctionnalités clés :
   - Copie en un clic : survolez n'importe quelle équation et cliquez pour copier du MathML prêt pour Word.
   - Copier toute la réponse pour Word : copiez texte, titres et équations intégrées ou en bloc sans casser la mise en forme.
   - Modes MathML et LaTeX : basculez depuis le popup entre MathML (Word et Google Docs) et LaTeX (Overleaf, Notion, Markdown) avec délimiteurs $...$, $$...$$ ou \[...\].
+  - Temps gagné : consultez dans le popup le nombre d'équations copiées et le temps gagné par rapport à la saisie manuelle dans Word.
   - 100% local et privé : aucun suivi, aucun serveur externe.
   - Gratuit et open source (licence MIT).
   ```
