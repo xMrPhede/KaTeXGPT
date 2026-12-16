@@ -4,32 +4,35 @@
 }
 
 .copyable-equation:hover {
-  box-shadow: 0 0 0 1px #343541;
+  /* Inset so the highlight is not clipped by providers that wrap display
+     equations in an overflow:auto scroll container. */
+  box-shadow: inset 0 0 0 1px rgba(52, 53, 65, 0.55);
+  border-radius: 3px;
 }
 
-.copyable-equation:hover::after {
-  content: "Click to copy";
-  position: absolute;
-  top: 0;
-  right: 0;
-  transform: translate(100%, -100%);
-  background-color: #343541;
-  color: white;
-  padding: 0.5em 1em;
+/* Viewport-level tooltip, positioned by content.js. Keeping it outside the
+   equation avoids adding horizontal overflow to scrollable math wrappers. */
+.kgpt-tooltip {
+  position: fixed;
+  z-index: 2147483647;
+  background: #343541;
+  color: #fff;
+  padding: 4px 9px;
   border-radius: 5px;
-  font-size: 0.6em;
   font-family: system-ui, -apple-system, sans-serif;
-  z-index: 1000;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  font-size: 12px;
+  line-height: 1.4;
   white-space: nowrap;
-  opacity: 0.9;
-  transition: opacity 0.2s ease-in-out;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 0.12s ease-in-out, transform 0.12s ease-in-out;
 }
 
-.copyable-equation:active::after {
-  content: "Copied!";
+.kgpt-tooltip-visible {
+  opacity: 0.95;
+  transform: translateY(0);
 }
 
 /* Whole-message "Copy for Word" button */

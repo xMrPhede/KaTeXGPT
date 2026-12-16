@@ -1,42 +1,56 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Privacy Policy - KaTeX to Word Equation Converter</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy - KaTeXGPT</title>
     <style>
         body {
-            font-family: Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             max-width: 800px;
             margin: 0 auto;
-            padding: 20px;
+            padding: 24px 20px;
             line-height: 1.6;
+            color: #18181b;
+        }
+        h1, h2 {
+            line-height: 1.3;
+        }
+        code {
+            background: #f4f4f5;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.9em;
         }
     </style>
 </head>
 <body>
     <h1>Privacy Policy</h1>
-    <p>Last updated: [Current Date]</p>
+    <p>Last updated: December 10, 2026</p>
 
     <h2>Information Collection and Use</h2>
-    <p>KaTeXGPT - ChatGPT to Word Equation Converter extension does not collect, store, or transmit any personal information. The only data stored is:</p>
+    <p><strong>KaTeXGPT - AI to Word Equation Converter</strong> does not collect, store on external servers, sell, or transmit any personal information, browsing history, or equation content.</p>
+    <p>The extension only stores the following preferences and usage counters locally on your device:</p>
     <ul>
+        <li>Selected output format (MathML or LaTeX) and LaTeX delimiter preference</li>
         <li>Installation date (stored locally)</li>
         <li>Number of equations converted (stored locally)</li>
-        <li>Achievement milestones reached (stored locally)</li>
+        <li>Milestone progress (stored locally)</li>
     </ul>
 
     <h2>Local Storage</h2>
-    <p>All data is stored locally on your device using browser's local storage and is never transmitted to external servers.</p>
+    <p>All settings and counters remain strictly inside your browser's local storage (<code>chrome.storage.local</code> / <code>localStorage</code>) on your device and are never transmitted to any external server or third party.</p>
 
     <h2>Permissions</h2>
-    <p>The extension requires the following permissions:</p>
+    <p>The extension requests only the minimum permissions required to function on supported AI chat websites (ChatGPT, DeepSeek, Perplexity, Gemini, and Claude):</p>
     <ul>
-        <li>activeTab: To interact with equations on chat.openai.com</li>
-        <li>clipboardWrite: To copy converted equations</li>
-        <li>scripting: To inject necessary scripts for equation conversion</li>
+        <li><code>activeTab</code>: To interact with equations on the active supported AI chat tab.</li>
+        <li><code>clipboardWrite</code>: To copy converted MathML or LaTeX equations to your clipboard when you click them.</li>
+        <li><code>storage</code>: To save your output format and LaTeX delimiter preferences locally.</li>
     </ul>
 
     <h2>Contact</h2>
     <p>For any questions or concerns about this privacy policy, please contact:</p>
-    <p>Email: info@federicogranata.it</p>
+    <p>Email: <a href="mailto:info@federicogranata.it">info@federicogranata.it</a></p>
 </body>
 </html>

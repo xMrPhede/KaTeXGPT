@@ -2,9 +2,12 @@
 // two are generic markdown bodies used as a fallback when a provider changes
 // its markup.
 const MESSAGE_CONTAINERS = [
-  '[data-message-author-role="assistant"]', // ChatGPT
+  '[data-message-author-role="assistant"]', // ChatGPT (classic)
+  '[data-message-role="assistant"] [data-assistant-markdown-root]', // ChatGPT (lightweight)
+  '[data-markdown-text-style="assistant-message"]', // ChatGPT (2026 UI)
   ".font-claude-response", // Claude
   "message-content", // Gemini
+  ".ds-assistant-message-main-content", // DeepSeek
   '[data-testid="answer"]', // Perplexity
   ".markdown",
   ".prose",
@@ -20,10 +23,13 @@ class KatexGPT {
     this.totalCopies = 0;
     this.reachedDayMilestones = [];
     this.reachedCopyMilestones = [];
+    this.tooltip = null;
+    this.feedbackTimer = null;
 
     // Initialize features
     this.initializeStats();
     this.createPopup();
+    this.createCopyTooltip();
     this.enableObserver();
   }
 
@@ -110,8 +116,12 @@ class KatexGPT {
       const link = document.createElement("a");
       link.href = social.url;
       link.target = "_blank";
+      link.rel = "noopener noreferrer";
       link.className = "social-link";
-      link.innerHTML = social.icon;
+      const svgDoc = new DOMParser().parseFromString(social.icon, "image/svg+xml");
+      if (svgDoc.documentElement && svgDoc.documentElement.nodeName === "svg") {
+        link.appendChild(document.importNode(svgDoc.documentElement, true));
+      }
       socialLinks.appendChild(link);
     });
 
@@ -133,6 +143,12 @@ class KatexGPT {
       childList: true,
       subtree: true,
     });
+
+    // Content restored from cache (or a fully server-rendered reply) can be in
+    // the DOM before this script runs. Process it once instead of waiting for a
+    // mutation that may never happen.
+    this.createCopyEquationButtons();
+    this.addMessageCopyButtons();
     console.log("Observer enabled");
   }
 
@@ -261,6 +277,72 @@ class KatexGPT {
     // "\text{if } x \text{ then }" into "ifxthen".
 
     return new XMLSerializer().serializeToString(xmlDoc);
+  }
+
+  // A single viewport-level tooltip. It must not live inside the equation:
+  // ChatGPT wraps display math in an overflow:auto container, so an absolutely
+  // positioned pseudo-element adds a scrollbar and gets clipped at the edges.
+  createCopyTooltip() {
+    const tooltip = document.createElement("div");
+    tooltip.className = "kgpt-tooltip";
+    tooltip.setAttribute("role", "status");
+    tooltip.setAttribute("aria-live", "polite");
+    document.body.appendChild(tooltip);
+    this.tooltip = tooltip;
+
+    const findEquation = (target) =>
+      target && target.closest ? target.closest(".copyable-equation") : null;
+
+    document.addEventListener(
+      "pointerover",
+      (evt) => {
+        const equation = findEquation(evt.target);
+        if (equation) this.showCopyTooltip(equation);
+      },
+      true
+    );
+
+    document.addEventListener(
+      "pointerout",
+      (evt) => {
+        const equation = findEquation(evt.target);
+        if (!equation) return;
+        if (evt.relatedTarget && equation.contains(evt.relatedTarget)) return;
+        this.hideCopyTooltip();
+      },
+      true
+    );
+
+    window.addEventListener("scroll", () => this.hideCopyTooltip(), true);
+    window.addEventListener("resize", () => this.hideCopyTooltip());
+  }
+
+  showCopyTooltip(equation, text = "Click to copy") {
+    if (!this.tooltip) return;
+
+    this.tooltip.textContent = text;
+    this.tooltip.classList.add("kgpt-tooltip-visible");
+
+    const rect = equation.getBoundingClientRect();
+    const margin = 8;
+    const gap = 6;
+    const width = this.tooltip.offsetWidth;
+    const height = this.tooltip.offsetHeight;
+
+    let left = rect.right - width;
+    left = Math.max(margin, Math.min(left, window.innerWidth - width - margin));
+
+    let top = rect.top - height - gap;
+    if (top < margin) top = rect.bottom + gap;
+    top = Math.min(top, window.innerHeight - height - margin);
+
+    this.tooltip.style.left = `${Math.round(left)}px`;
+    this.tooltip.style.top = `${Math.round(top)}px`;
+  }
+
+  hideCopyTooltip() {
+    if (!this.tooltip) return;
+    this.tooltip.classList.remove("kgpt-tooltip-visible");
   }
 
   createCopyEquationButtons() {
@@ -879,7 +961,7 @@ class KatexGPT {
       // nesting p inside p makes Word drop the block.
       const holder = document.createElement(displayWrap ? "div" : "span");
       if (displayWrap) holder.setAttribute("style", "text-align:center");
-      holder.innerHTML = mathML;
+      this.appendParsedHtml(holder, mathML);
       replaced.replaceWith(holder);
 
       // Whitespace left either side of a block equation becomes an empty
@@ -946,13 +1028,20 @@ class KatexGPT {
     return this.copyRichFallback(html);
   }
 
+  appendParsedHtml(target, html) {
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    Array.from(parsed.body.childNodes).forEach((node) => {
+      target.appendChild(document.importNode(node, true));
+    });
+  }
+
   // execCommand path for when the async clipboard is unavailable or rejects
   // because the document is not focused.
   copyRichFallback(html) {
     const holder = document.createElement("div");
     holder.setAttribute("contenteditable", "true");
     holder.style.cssText = "position:fixed;left:-9999px;top:0;";
-    holder.innerHTML = html;
+    this.appendParsedHtml(holder, html);
     document.body.appendChild(holder);
 
     const range = document.createRange();
@@ -976,46 +1065,9 @@ class KatexGPT {
   }
 
   showCopyFeedback(equation) {
-    // Add a brief visual feedback when copying
-    equation.style.transition = "transform 0.2s ease";
-    equation.style.transform = "scale(1.05)";
-
-    // Create and show a temporary "Copied!" message
-    const feedback = document.createElement("div");
-    feedback.className = "kgpt-feedback";
-    feedback.textContent = "Copied!";
-    feedback.style.cssText = `
-            position: absolute;
-            background: #4CAF50;
-            color: white;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-            pointer-events: none;
-            opacity: 0;
-            transition: opacity 0.2s ease;
-            transform: translateY(-100%);
-            margin-top: -4px;
-            z-index: 1000;
-        `;
-
-    equation.style.position = "relative";
-    equation.appendChild(feedback);
-
-    // Animate the feedback
-    requestAnimationFrame(() => {
-      feedback.style.opacity = "1";
-
-      setTimeout(() => {
-        equation.style.transform = "scale(1)";
-        feedback.style.opacity = "0";
-
-        // Clean up
-        setTimeout(() => {
-          feedback.remove();
-        }, 200);
-      }, 500);
-    });
+    this.showCopyTooltip(equation, "Copied!");
+    clearTimeout(this.feedbackTimer);
+    this.feedbackTimer = setTimeout(() => this.hideCopyTooltip(), 700);
   }
   initializeStats() {
     if (!localStorage.getItem("installDate")) {
@@ -1044,12 +1096,20 @@ class KatexGPT {
       return;
     }
 
-    let message =
+    messageElement.textContent = "";
+    const prefix =
       type === "days"
-        ? `You've been using this extension for <span class="highlight">${value} days</span>!`
-        : `You've converted <span class="highlight">${value} equations</span>!`;
-
-    messageElement.innerHTML = message;
+        ? "You've been using this extension for "
+        : "You've converted ";
+    const highlight = document.createElement("span");
+    highlight.className = "highlight";
+    highlight.textContent =
+      type === "days" ? `${value} days` : `${value} equations`;
+    messageElement.append(
+      document.createTextNode(prefix),
+      highlight,
+      document.createTextNode("!")
+    );
     this.showPopup();
   }
 

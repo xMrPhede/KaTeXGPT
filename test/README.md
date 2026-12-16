@@ -1,4 +1,4 @@
-# Word paste tests
+# Extension tests
 
 The extension's job is to put MathML on the clipboard that Microsoft Word turns
 into a correct equation, so the tests run the real `content.js` pipeline and
@@ -59,6 +59,22 @@ Things this path has to get right, each verified in Word:
 ```bash
 ./test/word-paste-html.sh <html-file> <out.pdf>   # pastes a text/html payload
 ```
+
+## Browser end-to-end tests
+
+The Playwright suite loads the real unpacked extension in headless Chrome for
+Testing and serves local HTML fixtures for every provider shape. It checks that
+math already present in the DOM is processed, that whole replies and single
+display equations put Word-ready MathML on the clipboard, and that the hover
+tooltip does not widen ChatGPT's scrollable math wrapper.
+
+```bash
+npx playwright test
+```
+
+The suite uses Chrome for Testing because branded Chrome ignores
+`--load-extension`. Set `KGPT_CHROME` to another Chrome for Testing binary if
+needed.
 
 ## Word check
 

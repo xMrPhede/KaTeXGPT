@@ -2,6 +2,11 @@
 test/results.json
 test/variants.tsv
 
+# Playwright
+node_modules/
+playwright-report/
+test-results/
+
 .DS_Store
 
 # Packaged builds for the Chrome Web Store
