@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome to KaTeXGPT</title>
+  <link rel="icon" href="icons/icon48.png">
+  <style>
+    /* Same tokens as popup.html, so both read as one product. */
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --surface: #f7f7f8;
+      --border: #e4e4e7;
+      --text: #18181b;
+      --text-muted: #63636b;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.08);
+      --chip: #343541;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1f;
+        --surface: #242428;
+        --border: #35353b;
+        --text: #f4f4f5;
+        --text-muted: #a1a1aa;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.12);
+        --chip: #4a4b59;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 64px 24px;
+      background: var(--bg);
+      color: var(--text);
+      font: 400 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        Helvetica, Arial, sans-serif;
+    }
+
+    main { max-width: 720px; margin: 0 auto; }
+
+    .logo { display: block; width: 52px; height: 52px; border-radius: 12px; }
+
+    h1 {
+      margin: 20px 0 8px;
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+
+    .intro {
+      max-width: 56ch;
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 17px;
+    }
+
+    ol { margin: 40px 0 0; padding: 0; list-style: none; }
+
+    .step {
+      display: grid;
+      grid-template-columns: 1fr 288px;
+      align-items: center;
+      gap: 32px;
+      padding: 28px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .step p { margin: 0; color: var(--text-muted); }
+
+    /* Small stand-ins for what the extension adds to a chat */
+    .demo {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 128px;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      font-size: 14px;
+    }
+
+    .equation {
+      position: relative;
+      padding: 8px 14px;
+      border-radius: 3px;
+      box-shadow: inset 0 0 0 1px var(--text-muted);
+      font-size: 20px;
+    }
+
+    .chip {
+      border-radius: 6px;
+      background: var(--chip);
+      color: #ffffff;
+      font-size: 12px;
+      line-height: 1.4;
+      padding: 4px 10px;
+      white-space: nowrap;
+    }
+
+    .equation .chip {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 6px);
+      font-family: inherit;
+    }
+
+    .demo-top { padding-top: 44px; }
+
+    .reply { display: block; padding-top: 48px; }
+    .reply .chip { position: absolute; top: 12px; right: 12px; }
+    .reply math { font-size: 16px; }
+
+    .settings { flex-direction: column; align-items: stretch; gap: 8px; }
+
+    .format {
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      font-size: 13px;
+    }
+
+    .format.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+
+    .saved { color: var(--text-muted); font-size: 12px; text-align: center; }
+    .saved strong { color: var(--text); }
+
+    .sites { padding-top: 28px; border-top: 1px solid var(--border); }
+    .sites p { margin: 0; color: var(--text-muted); }
+
+    .sites ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .sites a {
+      display: block;
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 550;
+      text-decoration: none;
+    }
+
+    .sites a:hover { border-color: var(--text-muted); }
+
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    @media (max-width: 680px) {
+      body { padding: 40px 16px; }
+      h1 { font-size: 27px; }
+      .step { grid-template-columns: 1fr; gap: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <img class="logo" src="icons/icon128.png" alt="">
+    <h1>KaTeXGPT is ready</h1>
+    <p class="intro">Equations from your AI chats now paste into Word as real, editable equations. There is nothing to set up.</p>
+
+    <ol>
+      <li class="step">
+        <div>
+          <h2>Click any equation</h2>
+          <p>Hover over an equation in a reply and click it. Paste it into Word or Google Docs.</p>
+        </div>
+        <div class="demo demo-top" aria-hidden="true">
+          <div class="equation">
+            <span class="chip">Click to copy</span>
+            <math><mi>x</mi><mo>=</mo><mfrac><mrow><mo>−</mo><mi>b</mi><mo>±</mo><msqrt><mrow><msup><mi>b</mi><mn>2</mn></msup><mo>−</mo><mn>4</mn><mi>a</mi><mi>c</mi></mrow></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math>
+          </div>
+        </div>
+      </li>
+
+      <li class="step">
+        <div>
+          <h2>Copy a whole reply</h2>
+          <p>Hover over a reply with math and click <strong>Copy for Word</strong>. Headings, text and equations come along together.</p>
+        </div>
+        <div class="demo reply" aria-hidden="true">
+          <span class="chip">Copy for Word</span>
+          The roots of <math><msup><mi>x</mi><mn>2</mn></msup><mo>−</mo><mn>5</mn><mi>x</mi><mo>+</mo><mn>6</mn><mo>=</mo><mn>0</mn></math> are <math><mi>x</mi><mo>=</mo><mn>2</mn></math> and <math><mi>x</mi><mo>=</mo><mn>3</mn></math>.
+        </div>
+      </li>
+
+      <li class="step">
+        <div>
+          <h2>Pick your format</h2>
+          <p>Click the KaTeXGPT icon in your toolbar to switch between MathML for Word and LaTeX for Overleaf or Notion, and to see how much time you've saved.</p>
+        </div>
+        <div class="demo settings" aria-hidden="true">
+          <div class="format selected">MathML</div>
+          <div class="format">LaTeX</div>
+          <div class="saved"><strong>50</strong> equations copied, <strong>18m</strong> saved</div>
+        </div>
+      </li>
+    </ol>
+
+    <div class="sites">
+      <p>Open a chat and try it. If one is already open, reload that tab first.</p>
+      <ul>
+        <li><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a></li>
+        <li><a href="https://gemini.google.com/" target="_blank" rel="noopener">Gemini</a></li>
+        <li><a href="https://claude.ai/" target="_blank" rel="noopener">Claude</a></li>
+        <li><a href="https://copilot.com/" target="_blank" rel="noopener">Copilot</a></li>
+        <li><a href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a></li>
+        <li><a href="https://chat.deepseek.com/" target="_blank" rel="noopener">DeepSeek</a></li>
+        <li><a href="https://www.perplexity.ai/" target="_blank" rel="noopener">Perplexity</a></li>
+      </ul>
+    </div>
+  </main>
+</body>
+</html>

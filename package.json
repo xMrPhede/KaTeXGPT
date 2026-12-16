@@ -1,6 +1,6 @@
 {
   "name": "katex-gpt",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "private": true,
   "description": "Chrome extension that copies AI chat equations to Word-compatible MathML.",
   "scripts": {

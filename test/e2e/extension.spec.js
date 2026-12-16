@@ -1,211 +1,13 @@
-const base = require("@playwright/test");
-const { chromium } = base;
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
-const katex = require("../../katex.min.js");
-
-const ROOT = path.resolve(__dirname, "../..");
-const CFT =
-  "/Users/main/Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
-
-function findCachedChromium() {
-  const cacheDir = path.join(os.homedir(), "Library", "Caches", "ms-playwright");
-  if (!fs.existsSync(cacheDir)) return [];
-  return fs
-    .readdirSync(cacheDir)
-    .filter((name) => /^chromium-\d+$/.test(name))
-    .sort((a, b) => Number(b.split("-")[1]) - Number(a.split("-")[1]))
-    .flatMap((dir) => [
-      path.join(
-        cacheDir,
-        dir,
-        "chrome-mac-arm64",
-        "Google Chrome for Testing.app",
-        "Contents",
-        "MacOS",
-        "Google Chrome for Testing"
-      ),
-      path.join(
-        cacheDir,
-        dir,
-        "chrome-mac-x64",
-        "Google Chrome for Testing.app",
-        "Contents",
-        "MacOS",
-        "Google Chrome for Testing"
-      ),
-    ]);
-}
-
-function chromePath() {
-  const candidates = [
-    process.env.KGPT_CHROME,
-    chromium.executablePath(),
-    CFT,
-    ...findCachedChromium(),
-  ].filter(Boolean);
-  const found = candidates.find((candidate) => fs.existsSync(candidate));
-  if (!found) {
-    throw new Error(
-      "No Chrome for Testing binary found. Set KGPT_CHROME to a Chrome for Testing executable."
-    );
-  }
-  return found;
-}
-
-const test = base.test.extend({
-  context: async ({}, use) => {
-    const profile = fs.mkdtempSync(path.join(os.tmpdir(), "kgpt-e2e-"));
-    const context = await chromium.launchPersistentContext(profile, {
-      headless: true,
-      executablePath: chromePath(),
-      args: [
-        `--disable-extensions-except=${ROOT}`,
-        `--load-extension=${ROOT}`,
-        "--no-first-run",
-        "--no-default-browser-check",
-      ],
-    });
-
-    let worker = context.serviceWorkers()[0];
-    if (!worker) {
-      worker = await context.waitForEvent("serviceworker", {
-        timeout: 15_000,
-      });
-    }
-    base.expect(worker.url()).toContain("chrome-extension://");
-
-    await use(context);
-
-    await context.close();
-    fs.rmSync(profile, { recursive: true, force: true });
-  },
-});
-
-const { expect } = base;
-
-const TEX = {
-  quadratic: "x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}",
-  inline: "x^2-5x+6=0",
-};
-
-function math(tex, display = false) {
-  return katex.renderToString(tex, {
-    displayMode: display,
-    output: "htmlAndMathml",
-    throwOnError: false,
-  });
-}
-
-function pageHtml(container) {
-  return `<!doctype html><html><head><meta charset="utf-8"></head><body>${container}</body></html>`;
-}
-
-const PROVIDERS = [
-  {
-    name: "ChatGPT 2026",
-    url: "https://chatgpt.com/__kgpt_e2e__",
-    container: () =>
-      pageHtml(`
-        <div data-markdown-text-style="assistant-message">
-          <p>Given ${math(TEX.inline)}</p>
-          <div class="Math-C48SKy" style="overflow:auto">${math(TEX.quadratic, true)}</div>
-          <p>Done.</p>
-        </div>`),
-  },
-  {
-    name: "ChatGPT lightweight",
-    url: "https://chatgpt.com/__kgpt_e2e_light__",
-    container: () =>
-      pageHtml(`
-        <div data-message-role="assistant">
-          <div data-assistant-markdown-root>
-            <p>Given ${math(TEX.inline)}</p>
-            <div>${math(TEX.quadratic, true)}</div>
-          </div>
-        </div>`),
-  },
-  {
-    name: "ChatGPT classic",
-    url: "https://chat.openai.com/__kgpt_e2e__",
-    container: () =>
-      pageHtml(`
-        <div data-message-author-role="assistant">
-          <div class="markdown">
-            <p>Given ${math(TEX.inline)}</p>
-            <div>${math(TEX.quadratic, true)}</div>
-          </div>
-        </div>`),
-  },
-  {
-    name: "Claude",
-    url: "https://claude.ai/__kgpt_e2e__",
-    container: () =>
-      pageHtml(`
-        <div class="font-claude-response">
-          <div class="prose">
-            <p>Given ${math(TEX.inline)}</p>
-            <div>${math(TEX.quadratic, true)}</div>
-          </div>
-        </div>`),
-  },
-  {
-    name: "Gemini",
-    url: "https://gemini.google.com/__kgpt_e2e__",
-    container: () =>
-      pageHtml(`
-        <message-content>
-          <div class="markdown">
-            <p>Given ${math(TEX.inline)}</p>
-            <div class="math-block">${math(TEX.quadratic, true)}</div>
-          </div>
-        </message-content>`),
-  },
-  {
-    name: "DeepSeek",
-    url: "https://chat.deepseek.com/__kgpt_e2e__",
-    container: () =>
-      pageHtml(`
-        <div class="ds-message">
-          <div class="ds-markdown ds-assistant-message-main-content">
-            <p>Given ${math(TEX.inline)}</p>
-            <div class="ds-markdown-math">${math(TEX.quadratic, true)}</div>
-          </div>
-        </div>`),
-  },
-];
-
-async function open(page, provider) {
-  const origin = new URL(provider.url).origin;
-  await page.context().grantPermissions(
-    ["clipboard-read", "clipboard-write"],
-    { origin }
-  );
-  await page.route(provider.url, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "text/html",
-      body: provider.container(),
-    })
-  );
-  await page.goto(provider.url);
-  await expect(page.locator(".katex").first()).toBeVisible();
-  await expect(page.locator(".kgpt-copy-message")).toHaveCount(1);
-}
-
-async function readClipboard(page) {
-  return page.evaluate(async () => {
-    const items = await navigator.clipboard.read();
-    const result = {};
-    for (const item of items) {
-      for (const type of item.types) {
-        result[type] = await (await item.getType(type)).text();
-      }
-    }
-    return result;
-  });
-}
+const {
+  PROVIDERS,
+  TEX,
+  expect,
+  math,
+  open,
+  pageHtml,
+  readClipboard,
+  test,
+} = require("./fixtures");
 
 test("processes equations already present in every provider's DOM", async ({
   context,
@@ -214,7 +16,7 @@ test("processes equations already present in every provider's DOM", async ({
     const page = await context.newPage();
     await open(page, provider);
 
-    await expect(page.locator(".kgpt-processed")).toHaveCount(2);
+    await expect(page.locator("[data-kgpt-message] .kgpt-processed")).toHaveCount(2);
     await expect(page.locator(".kgpt-copy-message")).toHaveText(
       "Copy for Word"
     );
@@ -228,7 +30,7 @@ test("copies a whole reply as Word-ready MathML HTML", async ({ context }) => {
     const page = await context.newPage();
     await open(page, provider);
 
-    await page.locator(".kgpt-message").hover();
+    await page.locator("[data-kgpt-message]").hover();
     const button = page.locator(".kgpt-copy-message");
     await button.click();
     await expect(button).toHaveText("Copied!");
@@ -243,9 +45,95 @@ test("copies a whole reply as Word-ready MathML HTML", async ({ context }) => {
     expect(html).not.toContain("katex");
     expect(html).not.toContain("Copy for Word");
     expect(text).toContain("$$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$$");
+    expect(text, provider.name).toContain("Given $x^2-5x+6=0$");
 
     await page.close();
   }
+});
+
+test("the message button sits at the top right of the reply's text", async ({
+  context,
+}) => {
+  for (const provider of PROVIDERS) {
+    const page = await context.newPage();
+    await open(page, provider);
+
+    const reply = page.locator("[data-kgpt-message]");
+    const button = page.locator(".kgpt-copy-message");
+    await reply.hover();
+    await expect(button, provider.name).toHaveCSS("opacity", "0.95");
+
+    const outer = await reply.boundingBox();
+    const inner = await button.boundingBox();
+    expect(inner.height, provider.name).toBeLessThan(40);
+    expect(inner.x, provider.name).toBeGreaterThan(outer.x);
+    expect(inner.y, provider.name).toBeCloseTo(outer.y, 0);
+    const column = (await reply.locator("p").count())
+      ? await reply.locator("p").first().boundingBox()
+      : outer;
+    expect(inner.x + inner.width, provider.name).toBeCloseTo(
+      column.x + column.width,
+      0
+    );
+
+    await page.close();
+  }
+});
+
+// ChatGPT is a React app: when a reply finishes streaming React writes its own
+// class attribute again, which drops any class the extension added.
+test("the message button survives the page rewriting the reply's class", async ({
+  context,
+}) => {
+  const page = await context.newPage();
+  await open(page, PROVIDERS[0]);
+
+  const reply = page.locator("[data-kgpt-message]");
+  await reply.evaluate((el) => el.setAttribute("class", "host-class"));
+  await reply.hover();
+
+  const button = page.locator(".kgpt-copy-message");
+  await expect(button).toHaveCSS("opacity", "0.95");
+  const outer = await reply.boundingBox();
+  const inner = await button.boundingBox();
+  expect(inner.y).toBeCloseTo(outer.y, 0);
+
+  await page.close();
+});
+
+// Gemini and NotebookLM forbid blob workers, so one created on load shows up as
+// an error against the extension on every visit.
+test("opening a page starts no web worker", async ({ context }) => {
+  const page = await context.newPage();
+  const workers = [];
+  page.on("worker", (worker) => workers.push(worker.url()));
+  await open(page, PROVIDERS[0]);
+  expect(workers).toEqual([]);
+
+  await page.close();
+});
+
+test("table cells stay apart in the plain-text copy", async ({ context }) => {
+  const page = await context.newPage();
+  await open(page, {
+    url: "https://gemini.google.com/__kgpt_e2e_table__",
+    container: () =>
+      pageHtml(`
+        <message-content><table>
+          <thead><tr><th>Condition</th><th>Result</th></tr></thead>
+          <tbody><tr><td>${math(TEX.inline)}</td><td>Two roots</td></tr></tbody>
+        </table></message-content>`),
+  });
+
+  await page.locator("[data-kgpt-message]").hover();
+  await page.locator(".kgpt-copy-message").click();
+  await expect(page.locator(".kgpt-copy-message")).toHaveText("Copied!");
+
+  const text = (await readClipboard(page))["text/plain"];
+  expect(text).toMatch(/^\s*Condition\tResult$/m);
+  expect(text).toMatch(/^\s*\$x\^2-5x\+6=0\$\tTwo roots$/m);
+
+  await page.close();
 });
 
 test("copies a single equation as block MathML", async ({ context }) => {
@@ -375,6 +263,101 @@ test("the ChatGPT lightweight selector only matches assistant replies", async ({
   await page.goto(url);
 
   await expect(page.locator(".kgpt-copy-message")).toHaveCount(1);
+
+  await page.close();
+});
+
+test("Copilot replies paste without the screen-reader heading or the question", async ({
+  context,
+}) => {
+  const names = ["Microsoft Copilot", "Microsoft 365 Copilot"];
+  for (const provider of PROVIDERS.filter((p) => names.includes(p.name))) {
+    const page = await context.newPage();
+    await open(page, provider);
+
+    await page.locator("[data-kgpt-message]").hover();
+    await page.locator(".kgpt-copy-message").click();
+    await expect(page.locator(".kgpt-copy-message")).toHaveText("Copied!");
+
+    const clipboard = await readClipboard(page);
+    for (const flavour of ["text/html", "text/plain"]) {
+      expect(clipboard[flavour]).toContain("Given");
+      expect(clipboard[flavour]).not.toContain("Copilot said");
+      expect(clipboard[flavour]).not.toContain("Solve");
+    }
+
+    await page.close();
+  }
+});
+
+test("NotebookLM replies paste without thoughts, citations or Angular comments", async ({
+  context,
+}) => {
+  const page = await context.newPage();
+  await open(
+    page,
+    PROVIDERS.find((p) => p.name === "NotebookLM")
+  );
+
+  await page.locator("[data-kgpt-message]").hover();
+  await page.locator(".kgpt-copy-message").click();
+  await expect(page.locator(".kgpt-copy-message")).toHaveText("Copied!");
+
+  const clipboard = await readClipboard(page);
+  expect(clipboard["text/html"]).toContain("holds");
+  expect(clipboard["text/html"]).not.toContain("<!--");
+  expect(clipboard["text/html"]).not.toContain("citation-marker");
+  // The space after inline math must survive Word, so it has to be an NBSP.
+  expect(clipboard["text/html"]).toMatch(
+    /<\/math>(<[^>]+>)*(\u00a0|&nbsp;)(<[^>]+>)*holds/
+  );
+  // NotebookLM marks headings with ARIA only, which Word does not read.
+  expect(clipboard["text/html"]).toMatch(/<h1[^>]*><span[^>]*>Roots<\/span><\/h1>/);
+  for (const flavour of ["text/html", "text/plain"]) {
+    expect(clipboard[flavour]).not.toContain("Reading your sources");
+    expect(clipboard[flavour]).not.toContain("Solve");
+  }
+
+  await page.close();
+});
+
+test("NotebookLM equations copy as MathML from the data-math source", async ({
+  context,
+}) => {
+  const page = await context.newPage();
+  await open(
+    page,
+    PROVIDERS.find((p) => p.name === "NotebookLM")
+  );
+
+  await page.locator(".to-user-container .copyable-equation").first().click();
+  await expect(page.locator(".kgpt-tooltip")).toHaveText("Copied!");
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain("<msup><mi>x</mi><mn>2</mn></msup>");
+
+  await page.close();
+});
+
+// Stores update extensions while chats are open. The old content script stays
+// on the page but loses access to every chrome.* API.
+test("a tab left open during an extension update keeps copying", async ({
+  context,
+}) => {
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await open(page, PROVIDERS[0]);
+
+  const worker = context.serviceWorkers()[0];
+  const closed = worker.waitForEvent("close");
+  await worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
+  await closed;
+
+  await page.locator(".katex-display .copyable-equation").click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toContain("<mfrac>");
+  expect(errors).toEqual([]);
 
   await page.close();
 });

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <style>
     :root {
+      color-scheme: light dark;
       --bg: #ffffff;
       --surface: #f7f7f8;
       --surface-hover: #f0f0f2;
@@ -84,6 +85,30 @@
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
+
+    /* Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+    }
+
+    .stat { display: flex; flex-direction: column; padding: 9px 11px; }
+    .stat + .stat { border-left: 1px solid var(--border); }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 650;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .stat-label { color: var(--text-muted); font-size: 11.5px; }
 
     /* Option rows */
     .option {
@@ -214,6 +239,16 @@
 
     .coffee-btn:hover { background: #ffd000; border-color: #d9bc00; }
 
+    .rate-link {
+      width: 100%;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .rate-link:hover { color: var(--text); text-decoration: underline; }
+
     .spacer { flex: 1; }
 
     a { color: inherit; }
@@ -229,6 +264,17 @@
     <img src="icons/icon48.png" alt="">
     <h1>KaTeXGPT</h1>
     <span class="version" id="version"></span>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <span class="stat-value" id="stat-equations">0</span>
+      <span class="stat-label">Equations copied</span>
+    </div>
+    <div class="stat" title="Estimated against building the same equations by hand in Word's equation editor">
+      <span class="stat-value" id="stat-time">0s</span>
+      <span class="stat-label">Time saved (est.)</span>
+    </div>
   </div>
 
   <div class="section-label">Output format</div>
@@ -303,8 +349,11 @@
       </svg>
       Buy me a coffee
     </a>
+
+    <a class="rate-link" id="rate-link" target="_blank" rel="noopener">Rate KaTeXGPT</a>
   </div>
 
+  <script src="store-config.js"></script>
   <script src="settings.js"></script>
 </body>
 </html>

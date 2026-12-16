@@ -26,7 +26,7 @@
 </head>
 <body>
     <h1>Privacy Policy</h1>
-    <p>Last updated: December 10, 2026</p>
+    <p>Last updated: December 16, 2026</p>
 
     <h2>Information Collection and Use</h2>
     <p><strong>KaTeXGPT - AI to Word Equation Converter</strong> does not collect, store on external servers, sell, or transmit any personal information, browsing history, or equation content.</p>
@@ -34,20 +34,36 @@
     <ul>
         <li>Selected output format (MathML or LaTeX) and LaTeX delimiter preference</li>
         <li>Installation date (stored locally)</li>
-        <li>Number of equations converted (stored locally)</li>
-        <li>Milestone progress (stored locally)</li>
+        <li>Number of equations converted and the number of math items (symbols, fractions, roots and so on) they contained (stored locally)</li>
+        <li>Estimated time saved, calculated from those counts (stored locally)</li>
+        <li>Milestone progress, including whether the store review message was already shown (stored locally)</li>
+        <li>Which supported sites had their older counters moved into the extension's own storage (stored locally)</li>
     </ul>
 
     <h2>Local Storage</h2>
-    <p>All settings and counters remain strictly inside your browser's local storage (<code>chrome.storage.local</code> / <code>localStorage</code>) on your device and are never transmitted to any external server or third party.</p>
+    <p>All settings and counters remain strictly inside the extension's local storage (<code>chrome.storage.local</code>) on your device and are never transmitted to any external server or third party. Versions before 1.6.0 kept the counters in each supported site's <code>localStorage</code>; the extension reads those once to carry your totals over.</p>
+    <p>The text of your equations and conversations is never stored.</p>
 
     <h2>Permissions</h2>
-    <p>The extension requests only the minimum permissions required to function on supported AI chat websites (ChatGPT, DeepSeek, Perplexity, Gemini, and Claude):</p>
+    <p>The extension requests only the minimum permissions required to function on supported AI chat websites (ChatGPT, DeepSeek, Perplexity, Gemini, Claude, Microsoft Copilot, Microsoft 365 Copilot, and NotebookLM):</p>
     <ul>
         <li><code>activeTab</code>: To interact with equations on the active supported AI chat tab.</li>
         <li><code>clipboardWrite</code>: To copy converted MathML or LaTeX equations to your clipboard when you click them.</li>
-        <li><code>storage</code>: To save your output format and LaTeX delimiter preferences locally.</li>
+        <li><code>storage</code>: To save your output format and LaTeX delimiter preferences and the usage counters above locally.</li>
     </ul>
+    <p>The extension runs only on these sites:</p>
+    <ul>
+        <li><code>chatgpt.com</code> and <code>chat.openai.com</code></li>
+        <li><code>chat.deepseek.com</code></li>
+        <li><code>perplexity.ai</code></li>
+        <li><code>gemini.google.com</code></li>
+        <li><code>claude.ai</code></li>
+        <li><code>copilot.com</code>, <code>copilot.microsoft.com</code> and <code>m365.cloud.microsoft</code></li>
+        <li><code>notebook.google.com</code> and <code>notebooklm.google.com</code></li>
+    </ul>
+
+    <h2>External Links</h2>
+    <p>The extension contains links to its store page, Buy Me a Coffee, GitHub and email support. They open only when you click them and carry no usage data.</p>
 
     <h2>Contact</h2>
     <p>For any questions or concerns about this privacy policy, please contact:</p>

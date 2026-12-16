@@ -1,11 +1,6 @@
-chrome.action.onClicked.addListener((tab) => {
-  if (
-    tab.url.includes("chatgpt.com/") ||
-    tab.url.includes("chat.deepseek.com") ||
-    tab.url.includes("perplexity.ai") ||
-    tab.url.includes("claude.ai") ||
-    tab.url.includes("gemini.google.com") 
-  ) {
-    chrome.tabs.sendMessage(tab.id, { action: "PROMPT" });
+// First install only: updates must never open a tab.
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === "install") {
+    chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
   }
 });

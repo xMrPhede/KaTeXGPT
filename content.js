@@ -9,128 +9,89 @@ const MESSAGE_CONTAINERS = [
   "message-content", // Gemini
   ".ds-assistant-message-main-content", // DeepSeek
   '[data-testid="answer"]', // Perplexity
+  '[data-testid="copilot-message-reply-div"]', // Microsoft Copilot and M365 Copilot
+  '[data-testid="markdown-reply"]', // Microsoft Copilot, inner reply body
+  '[data-content="ai-message"]', // Microsoft Copilot (older consumer UI)
+  ".to-user-container .message-content", // NotebookLM
+  ".to-user-container .message-text-content", // NotebookLM, inner reply body
   ".markdown",
   ".prose",
 ];
+
+// --- Time saved -------------------------------------------------------------
+//
+// Estimates how long an equation takes to build by hand in Microsoft Word's
+// Equation Editor, from the number of MathML items it is made of:
+//
+//   seconds = 5 per equation   (insert the equation, then leave it again)
+//           + 1 per leaf       (type or pick one identifier, number, operator
+//                               or text run)
+//           + 3 per structure  (insert a fraction, root, script, matrix, matrix
+//                               row or cell, and move the cursor through it)
+//
+// x^2-5x+6=0 is 9 leaves and 1 structure: 5 + 9 + 3 = 17 seconds.
+const SECONDS_PER_EQUATION = 5;
+const SECONDS_PER_LEAF = 1;
+const SECONDS_PER_STRUCTURE = 3;
+const LEAF_SELECTOR = "mi, mn, mo, mtext";
+const STRUCTURE_SELECTOR =
+  "mfrac, msqrt, mroot, msup, msub, msubsup, mmultiscripts, munder, mover, " +
+  "munderover, mtable, mtr, mtd";
+
+// Equations copied before 1.6 were counted but never measured. Returning users
+// get this flat average for each one, close to a typical textbook equation.
+const LEGACY_SECONDS_PER_EQUATION = 20;
+
+// --- Milestones -------------------------------------------------------------
+
+const REVIEW_MILESTONE = 10;
+const COPY_MILESTONES = [50, 150, 350, 750, 1250, 2000, 3000, 5000];
+const DAY_MILESTONES = [7, 30, 90, 180, 365, 500, 730, 1000, 1500];
+const DAY_MS = 24 * 60 * 60 * 1000;
+const COFFEE_URL = "https://www.buymeacoffee.com/xmrphede";
+const BUG_REPORT_URL =
+  "mailto:info@federicogranata.it?subject=Bug%20Report%20for%20KaTeXGPT";
+
+const DEFAULT_STATS = {
+  installDate: null,
+  totalCopies: 0,
+  totalMathmlItems: 0,
+  totalTimeSavedSeconds: 0,
+  reachedDayMilestones: [],
+  reachedCopyMilestones: [],
+  reviewPrompted: false,
+  // Origins whose pre-1.6 localStorage counters are already merged in.
+  migratedOrigins: [],
+};
 
 class KatexGPT {
   constructor() {
     console.log("🚀 KatexGPT Extension initialized");
 
-    // Initialize properties
-    this.dayMilestones = [7, 30, 90, 180, 365, 500, 730, 1000, 1500];
-    this.copyMilestones = [10, 50, 100, 300, 500, 1000, 1250, 1500, 1750, 2000];
-    this.totalCopies = 0;
-    this.reachedDayMilestones = [];
-    this.reachedCopyMilestones = [];
     this.tooltip = null;
     this.feedbackTimer = null;
+    // Stats updates run one at a time so quick successive copies all count.
+    this.statsQueue = Promise.resolve();
 
-    // Initialize features
+    this.settings = {};
+    this.watchSettings();
     this.initializeStats();
-    this.createPopup();
     this.createCopyTooltip();
     this.enableObserver();
   }
 
-  createPopup() {
-    console.log("Creating popup...");
-
-    // Create main popup container
-    const popup = document.createElement("div");
-    popup.id = "coffee-popup";
-    popup.className = "coffee-popup";
-
-    // Create content
-    const content = document.createElement("div");
-    content.className = "coffee-content";
-
-    // Add title
-    const title = document.createElement("h3");
-    title.textContent = "🎉 Achievement Unlocked! ☕";
-    content.appendChild(title);
-
-    // Add milestone message container
-    const milestoneMsg = document.createElement("p");
-    milestoneMsg.id = "milestone-message";
-    content.appendChild(milestoneMsg);
-
-    // Add description
-    const desc = document.createElement("p");
-    desc.textContent =
-      "If you find this tool helpful, consider buying me a coffee!";
-    content.appendChild(desc);
-
-    // Create buttons container
-    const buttonsContainer = document.createElement("div");
-    buttonsContainer.className = "coffee-buttons";
-
-    // Add Coffee button
-    const coffeeBtn = document.createElement("a");
-    coffeeBtn.href = "https://www.buymeacoffee.com/xmrphede";
-    coffeeBtn.target = "_blank";
-    coffeeBtn.className = "coffee-btn";
-    coffeeBtn.textContent = "Buy Me a Coffee";
-    buttonsContainer.appendChild(coffeeBtn);
-
-    // Add Close button
-    const closeBtn = document.createElement("button");
-    closeBtn.className = "close-btn";
-    closeBtn.textContent = "Maybe Later";
-    closeBtn.onclick = () => (popup.style.display = "none");
-    buttonsContainer.appendChild(closeBtn);
-    content.appendChild(buttonsContainer);
-
-    // Add bug report link
-    const bugReport = document.createElement("a");
-    bugReport.href =
-      "mailto:info@federicogranata.it?subject=Bug%20Report%20for%20KatexGPT";
-    bugReport.className = "bug-report";
-    bugReport.textContent = "Report a bug";
-    content.appendChild(bugReport);
-
-    // Create social links
-    const socialLinks = document.createElement("div");
-    socialLinks.className = "social-links";
-
-    // Add social icons
-    const socials = [
-      {
-        platform: "twitter",
-        url: "https://twitter.com/holygranats",
-        icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"/></svg>',
-      },
-      {
-        platform: "linkedin",
-        url: "https://www.linkedin.com/in/federico-granata/",
-        icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>',
-      },
-      {
-        platform: "github",
-        url: "https://github.com/xMrPhede",
-        icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>',
-      },
-    ];
-
-    socials.forEach((social) => {
-      const link = document.createElement("a");
-      link.href = social.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.className = "social-link";
-      const svgDoc = new DOMParser().parseFromString(social.icon, "image/svg+xml");
-      if (svgDoc.documentElement && svgDoc.documentElement.nodeName === "svg") {
-        link.appendChild(document.importNode(svgDoc.documentElement, true));
-      }
-      socialLinks.appendChild(link);
+  // Kept in memory so copying still works in a tab that was open while the
+  // store updated the extension, when chrome.* calls start to throw.
+  watchSettings() {
+    chrome.storage.local
+      .get(["outputFormat", "latexDelimiter"])
+      .then((saved) => (this.settings = { ...saved, ...this.settings }));
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== "local") return;
+      ["outputFormat", "latexDelimiter"].forEach((key) => {
+        if (changes[key]) this.settings[key] = changes[key].newValue;
+      });
     });
-
-    content.appendChild(socialLinks);
-    popup.appendChild(content);
-
-    // Add popup to page
-    document.body.appendChild(popup);
-    console.log("Popup created successfully");
   }
 
   enableObserver() {
@@ -175,12 +136,6 @@ class KatexGPT {
         }
         return Promise.resolve();
       });
-  }
-
-  updateStats() {
-    this.totalCopies++;
-    localStorage.setItem("totalCopies", this.totalCopies.toString());
-    this.checkCopyMilestones();
   }
 
   stripKatexSpan(htmlString) {
@@ -376,13 +331,11 @@ class KatexGPT {
           // Do not interfere with text selection drags
           if (window.getSelection && String(window.getSelection())) return;
 
-          chrome.storage.local.get(["outputFormat", "latexDelimiter"], (result) => {
-            if (result.outputFormat === "latex") {
-              this.handleLatexCopy(equation, result.latexDelimiter);
-            } else {
-              this.handleMathmlCopy(equation);
-            }
-          });
+          if (this.settings.outputFormat === "latex") {
+            this.handleLatexCopy(equation, this.settings.latexDelimiter);
+          } else {
+            this.handleMathmlCopy(equation);
+          }
         },
         true
       );
@@ -399,9 +352,9 @@ class KatexGPT {
       const annotation = katexMathml.querySelector(
         'annotation[encoding="application/x-tex"]'
       );
-      if (annotation && annotation.textContent) {
-        return annotation.textContent;
-      }
+      // Claude ends inline TeX with a newline, which would split "$...$" in two.
+      const tex = annotation?.textContent.trim();
+      if (tex) return tex;
     }
 
     // 2) Common fallbacks used by hosts
@@ -440,7 +393,7 @@ class KatexGPT {
 
     // Explicit source attributes beat aria-label: some hosts put spoken text
     // ("T sub O S") in aria-label rather than TeX.
-    return dataTex || ariaTex || scriptTex || null;
+    return (dataTex || ariaTex || scriptTex || "").trim() || null;
   }
 
   handleLatexCopy(equation, delimiter) {
@@ -453,7 +406,7 @@ class KatexGPT {
       this.copyToClipboard(formattedLatex)
         .then(() => {
           console.log("✅ LaTeX copied to clipboard");
-          this.updateStats();
+          this.recordCopy([this.measureEquation(equation, latex)]);
           this.showCopyFeedback(equation);
         })
         .catch((err) => {
@@ -468,8 +421,11 @@ class KatexGPT {
         this.copyToClipboard(formattedLatex)
           .then(() => {
             console.log("✅ Recovered LaTeX copied");
-            this.updateStats();
+            this.recordCopy([this.measureEquation(equation, recoveredTex)]);
             this.showCopyFeedback(equation);
+          })
+          .catch((err) => {
+            console.error("❌ Failed to copy LaTeX:", err);
           });
       } else {
         console.warn("LaTeX source not found, falling back to MathML");
@@ -815,7 +771,7 @@ class KatexGPT {
 
     this.copyToClipboard(mathMLString)
       .then(() => {
-        this.updateStats();
+        this.recordCopy(this.measureMarkup(mathMLString));
         this.showCopyFeedback(equation);
       })
       .catch((err) => console.error("Failed to copy equation:", err));
@@ -839,11 +795,15 @@ class KatexGPT {
     );
 
     roots.forEach((root) => {
-      if (root.dataset.kgptMessage) return;
+      if ("kgptMessage" in root.dataset) return;
       if (!root.querySelector(".katex")) return;
 
-      root.dataset.kgptMessage = "1";
-      root.classList.add("kgpt-message");
+      // Styled through this attribute and not a class: React hosts rewrite the
+      // whole class attribute when a reply finishes streaming. An inline root
+      // (Gemini, Perplexity) is no usable box to position the button in, so
+      // those are laid out as blocks, which their block children imply anyway.
+      root.dataset.kgptMessage =
+        getComputedStyle(root).display === "inline" ? "block" : "";
 
       const btn = document.createElement("button");
       btn.type = "button";
@@ -859,7 +819,22 @@ class KatexGPT {
         true
       );
       root.appendChild(btn);
+      root.addEventListener("mouseenter", () =>
+        this.alignMessageButton(root, btn)
+      );
     });
+  }
+
+  // Gemini's reply element spans the whole pane around a centred text column,
+  // so the button lines up with the text and not with the element.
+  alignMessageButton(root, btn) {
+    const text = root.querySelector(
+      ":is(p, h1, h2, h3, h4, h5, h6):not(table *)"
+    );
+    const gap = text
+      ? root.getBoundingClientRect().right - text.getBoundingClientRect().right
+      : 0;
+    btn.style.right = `${Math.max(0, Math.round(gap))}px`;
   }
 
   handleMessageCopy(root, btn) {
@@ -868,7 +843,7 @@ class KatexGPT {
 
     this.copyRich(html, text)
       .then(() => {
-        this.updateStats();
+        this.recordCopy(this.measureMarkup(html));
         if (btn) {
           btn.textContent = "Copied!";
           setTimeout(() => (btn.textContent = "Copy for Word"), 1500);
@@ -881,9 +856,33 @@ class KatexGPT {
   cleanMessageClone(clone) {
     clone
       .querySelectorAll(
-        "button, svg, .sr-only, .kgpt-copy-message, .kgpt-feedback"
+        "button, svg, .sr-only, .kgpt-copy-message, .kgpt-feedback, " +
+          // Copilot's "Copilot said:" heading and NotebookLM's reasoning steps
+          ".fai-CopilotMessage__accessibleHeading, thinking-chain-view"
       )
       .forEach((el) => el.remove());
+  }
+
+  // NotebookLM builds headings from divs with role="heading". Word only knows
+  // real heading elements.
+  promoteAriaHeadings(clone) {
+    clone.querySelectorAll('div[role="heading"]').forEach((el) => {
+      const level = Number(el.getAttribute("aria-level")) || 2;
+      const heading = document.createElement(
+        `h${Math.min(Math.max(Math.trunc(level), 1), 6)}`
+      );
+      heading.append(...el.childNodes);
+      el.replaceWith(heading);
+    });
+  }
+
+  // Angular (Gemini, NotebookLM) leaves empty comments between elements. They
+  // would otherwise count as content around an equation and reach the clipboard.
+  removeComments(clone) {
+    const walker = document.createTreeWalker(clone, NodeFilter.SHOW_COMMENT);
+    const comments = [];
+    while (walker.nextNode()) comments.push(walker.currentNode);
+    comments.forEach((comment) => comment.remove());
   }
 
   // Word eats an ordinary space that sits directly against an equation, so the
@@ -895,11 +894,16 @@ class KatexGPT {
       clone,
       NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
       {
-        acceptNode: (node) =>
-          node.nodeType === Node.TEXT_NODE ||
-          node.nodeName.toLowerCase() === "math"
+        acceptNode: (node) => {
+          // An equation's own tokens are not its neighbours.
+          if (node.parentElement?.closest("math")) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return node.nodeType === Node.TEXT_NODE ||
+            node.nodeName.toLowerCase() === "math"
             ? NodeFilter.FILTER_ACCEPT
-            : NodeFilter.FILTER_SKIP,
+            : NodeFilter.FILTER_SKIP;
+        },
       }
     );
 
@@ -926,6 +930,7 @@ class KatexGPT {
   buildMessageHtml(root) {
     const live = Array.from(root.querySelectorAll(".katex"));
     const clone = root.cloneNode(true);
+    this.removeComments(clone);
     const cloned = Array.from(clone.querySelectorAll(".katex"));
 
     live.forEach((equation, i) => {
@@ -977,6 +982,7 @@ class KatexGPT {
 
     this.padInlineMathBoundaries(clone);
     this.cleanMessageClone(clone);
+    this.promoteAriaHeadings(clone);
     return clone.innerHTML;
   }
 
@@ -1008,6 +1014,9 @@ class KatexGPT {
       if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || "";
       if (node.nodeType !== Node.ELEMENT_NODE) return "";
       const inner = Array.from(node.childNodes).map(walk).join("");
+      if (/^T[DH]$/.test(node.tagName) && node.nextElementSibling) {
+        return `${inner.trim()}\t`;
+      }
       return BLOCK.test(node.tagName) ? `${inner}\n` : inner;
     };
 
@@ -1069,137 +1078,349 @@ class KatexGPT {
     clearTimeout(this.feedbackTimer);
     this.feedbackTimer = setTimeout(() => this.hideCopyTooltip(), 700);
   }
-  initializeStats() {
-    if (!localStorage.getItem("installDate")) {
-      localStorage.setItem("installDate", new Date().toISOString());
-    }
 
-    this.totalCopies = parseInt(localStorage.getItem("totalCopies")) || 0;
-    this.reachedDayMilestones =
-      JSON.parse(localStorage.getItem("reachedDayMilestones")) || [];
-    this.reachedCopyMilestones =
-      JSON.parse(localStorage.getItem("reachedCopyMilestones")) || [];
+  // --- Stats ----------------------------------------------------------------
 
-    console.log("Stats initialized:", {
-      copies: this.totalCopies,
-      dayMilestones: this.reachedDayMilestones,
-      copyMilestones: this.reachedCopyMilestones,
-    });
-
-    this.checkDayMilestones();
+  // Counts what someone would have to enter by hand in one <math> element.
+  measureMath(math) {
+    // Blank tokens and invisible operators are layout, nobody types them.
+    const isTyped = (el) => /[^\s​⁡-⁤]/.test(el.textContent);
+    const count = (selector) =>
+      Array.from(math.querySelectorAll(selector)).filter(isTyped).length;
+    return this.toMeasurement(count(LEAF_SELECTOR), count(STRUCTURE_SELECTOR));
   }
 
-  showMilestonePopup(type, value) {
-    const messageElement = document.getElementById("milestone-message");
-    if (!messageElement) {
-      console.error("Milestone message element not found");
-      return;
-    }
+  toMeasurement(leaves, structures) {
+    return {
+      items: leaves + structures,
+      seconds:
+        SECONDS_PER_EQUATION +
+        leaves * SECONDS_PER_LEAF +
+        structures * SECONDS_PER_STRUCTURE,
+    };
+  }
 
-    messageElement.textContent = "";
-    const prefix =
-      type === "days"
-        ? "You've been using this extension for "
-        : "You've converted ";
-    const highlight = document.createElement("span");
-    highlight.className = "highlight";
-    highlight.textContent =
-      type === "days" ? `${value} days` : `${value} equations`;
-    messageElement.append(
-      document.createTextNode(prefix),
-      highlight,
-      document.createTextNode("!")
+  // One measurement per equation in the copied markup, so the count always
+  // matches what actually reached the clipboard.
+  measureMarkup(markup) {
+    const doc = new DOMParser().parseFromString(markup, "text/html");
+    return Array.from(doc.querySelectorAll("math"), (math) =>
+      this.measureMath(math)
     );
-    this.showPopup();
   }
 
-  showPopup() {
-    const popup = document.getElementById("coffee-popup");
-    if (popup) {
-      popup.style.display = "block";
-      this.triggerConfetti();
-      console.log("Popup shown");
-    } else {
-      console.error("Popup element not found");
+  // LaTeX copies: use the page's own MathML, else render the TeX, else count
+  // tokens in the TeX source.
+  measureEquation(equation, tex) {
+    const math = this.findMathElement(equation);
+    if (math) return this.measureMath(math);
+    try {
+      const [measured] = this.measureMarkup(
+        katex.renderToString(tex, { output: "mathml" })
+      );
+      if (measured) return measured;
+    } catch (e) {
+      console.warn("Estimating time saved from the TeX source:", e);
     }
+    return this.measureTex(tex);
   }
 
-  triggerConfetti() {
+  measureTex(tex) {
+    const structure =
+      /\\(?:[cdt]?frac|[dt]?binom|sqrt|begin|hat|widehat|tilde|widetilde|bar|overline|underline|vec|dot|ddot)(?![a-zA-Z])|\\\\|[\^_&]/g;
+    const leaf = /\\[a-zA-Z]+|\d+(?:\.\d+)?|[^\s{}\\]/g;
+    const source = tex.replace(/\\end\{[^}]*\}|(\\begin)\{[^}]*\}/g, "$1 ");
+    const structures = source.match(structure) || [];
+    const leaves = source.replace(structure, " ").match(leaf) || [];
+    return this.toMeasurement(leaves.length, structures.length);
+  }
+
+  // Runs a read-modify-write on the stored stats. A failure here (for example
+  // an extension update while the tab stays open) must never affect copying.
+  updateStats(change) {
+    this.statsQueue = this.statsQueue
+      .then(async () => {
+        const stats = await chrome.storage.local.get(DEFAULT_STATS);
+        const afterSave = change(stats);
+        await chrome.storage.local.set(stats);
+        if (afterSave) afterSave();
+      })
+      .catch((err) => console.warn("KaTeXGPT stats not updated:", err));
+  }
+
+  initializeStats() {
+    this.updateStats((stats) => {
+      if (!stats.migratedOrigins.includes(location.origin)) {
+        this.mergeLegacyStats(stats, this.readLegacyStats());
+        stats.migratedOrigins.push(location.origin);
+      }
+      stats.installDate ||= new Date().toISOString();
+    });
+  }
+
+  // Before 1.6 the counters lived in each chat site's own localStorage.
+  readLegacyStats() {
+    const read = (key) => {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    };
+    const readList = (key) => {
+      try {
+        const list = JSON.parse(read(key));
+        return Array.isArray(list) ? list : [];
+      } catch {
+        return [];
+      }
+    };
+    const installed = new Date(read("installDate") || NaN);
+    return {
+      installDate: Number.isNaN(installed.getTime())
+        ? null
+        : installed.toISOString(),
+      totalCopies: Math.max(0, parseInt(read("totalCopies"), 10) || 0),
+      reachedDayMilestones: readList("reachedDayMilestones"),
+      reachedCopyMilestones: readList("reachedCopyMilestones"),
+    };
+  }
+
+  mergeLegacyStats(stats, legacy) {
+    const union = (a, b) => Array.from(new Set([...a, ...b]));
+
+    // ISO dates sort chronologically, so the first one is the real install.
+    stats.installDate =
+      [stats.installDate, legacy.installDate].filter(Boolean).sort()[0] || null;
+    stats.totalCopies += legacy.totalCopies;
+    stats.totalTimeSavedSeconds +=
+      legacy.totalCopies * LEGACY_SECONDS_PER_EQUATION;
+    stats.reachedDayMilestones = union(
+      stats.reachedDayMilestones,
+      legacy.reachedDayMilestones
+    );
+    // Counts passed before the update are history, not news.
+    const passed = legacy.totalCopies
+      ? COPY_MILESTONES.filter((n) => stats.totalCopies >= n)
+      : [];
+    stats.reachedCopyMilestones = union(stats.reachedCopyMilestones, [
+      ...legacy.reachedCopyMilestones,
+      ...passed.map((n) => `copy-${n}`),
+    ]);
+  }
+
+  // The only place milestones are checked, so a popup can only ever follow a
+  // successful copy.
+  recordCopy(measurements) {
+    if (!measurements.length) return;
+    this.updateStats((stats) => {
+      measurements.forEach(({ items, seconds }) => {
+        stats.totalCopies += 1;
+        stats.totalMathmlItems += items;
+        stats.totalTimeSavedSeconds += seconds;
+      });
+      const milestone = this.takeMilestone(stats);
+      return milestone && (() => this.showMilestonePopup(milestone, stats));
+    });
+  }
+
+  // Marks every milestone that is due as reached and returns the one to show,
+  // so a single copy never queues up several popups.
+  takeMilestone(stats) {
+    const days = Math.floor(
+      (Date.now() - new Date(stats.installDate || Date.now())) / DAY_MS
+    );
+    const dueCopies = COPY_MILESTONES.filter(
+      (n) =>
+        stats.totalCopies >= n &&
+        !stats.reachedCopyMilestones.includes(`copy-${n}`)
+    );
+    const dueDays = DAY_MILESTONES.filter(
+      (n) => days >= n && !stats.reachedDayMilestones.includes(`day-${n}`)
+    );
+    const reviewDue =
+      stats.totalCopies >= REVIEW_MILESTONE && !stats.reviewPrompted;
+
+    stats.reachedCopyMilestones.push(...dueCopies.map((n) => `copy-${n}`));
+    stats.reachedDayMilestones.push(...dueDays.map((n) => `day-${n}`));
+
+    if (reviewDue) {
+      stats.reviewPrompted = true;
+      const id = `copy-${REVIEW_MILESTONE}`;
+      if (!stats.reachedCopyMilestones.includes(id)) {
+        stats.reachedCopyMilestones.push(id);
+      }
+      return { type: "review" };
+    }
+    if (dueCopies.length) return { type: "copies" };
+    if (dueDays.length) return { type: "days", days: dueDays.at(-1) };
+    return null;
+  }
+
+  // --- Milestone popup ------------------------------------------------------
+
+  // 45 -> "45 seconds", 1080 -> "18 minutes", 5040 -> "1 hour 24 minutes"
+  formatDuration(seconds) {
+    const unit = (n, name) => `${n} ${name}${n === 1 ? "" : "s"}`;
+    if (seconds < 60) return unit(seconds, "second");
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    return [hours && unit(hours, "hour"), minutes && unit(minutes, "minute")]
+      .filter(Boolean)
+      .join(" ");
+  }
+
+  milestoneCopy(milestone) {
+    if (milestone.type === "review") {
+      return {
+        title: "That's a lot of retyping skipped",
+        body:
+          "KaTeXGPT is free and made by one person. If it's helping with your " +
+          "coursework or paper, a quick 5\u2011star review helps other students " +
+          "find it.",
+        cta: "Leave a 5-star review",
+        url: KGPT_STORE_CONFIG.reviewUrl,
+      };
+    }
+    return {
+      title:
+        milestone.type === "days"
+          ? `${milestone.days} days of KaTeXGPT`
+          : "Look how far you've come",
+      body:
+        "I know how long those problem sets and thesis chapters get, so I hope " +
+        "this gave you some of your evening back. I build KaTeXGPT on my own " +
+        "and keep it free. If it earned a coffee, it would make my day.",
+      cta: "Buy me a coffee",
+      url: COFFEE_URL,
+    };
+  }
+
+  // A modal <dialog> sits in the browser's top layer, above anything the chat
+  // site renders, and brings focus handling with it.
+  showMilestonePopup(milestone, stats) {
+    document.getElementById("kgpt-milestone-popup")?.remove();
+
+    const create = (tag, props, ...children) => {
+      const el = Object.assign(document.createElement(tag), props);
+      el.append(...children);
+      return el;
+    };
+    const link = (className, href, text) =>
+      create(
+        "a",
+        { className, href, target: "_blank", rel: "noopener noreferrer" },
+        text
+      );
+
+    const { title, body, cta, url } = this.milestoneCopy(milestone);
+    const isReview = milestone.type === "review";
+    const count = stats.totalCopies.toLocaleString("en-US");
+    const equations = stats.totalCopies === 1 ? "equation" : "equations";
+
+    const confettiCanvas = create("canvas", { className: "kgpt-confetti" });
+    const action = link("kgpt-primary", url, cta);
+    const later = create(
+      "button",
+      { type: "button", className: "kgpt-secondary" },
+      "Maybe later"
+    );
+    const footer = create("p", { className: "kgpt-footer" });
+    if (isReview) {
+      footer.append("Or ", link("kgpt-link", COFFEE_URL, "buy me a coffee"), " · ");
+    }
+    footer.append(link("kgpt-link", BUG_REPORT_URL, "Report a bug"));
+
+    const dialog = create(
+      "dialog",
+      { id: "kgpt-milestone-popup" },
+      create(
+        "div",
+        // Takes the initial focus, so a stray Enter never follows a link.
+        { className: "kgpt-card", tabIndex: -1, autofocus: true },
+        create("h2", { id: "kgpt-milestone-title", className: "kgpt-title" }, title),
+        create(
+          "p",
+          { className: "kgpt-stats" },
+          "You've converted ",
+          create("strong", { className: "kgpt-value" }, `${count} ${equations}`),
+          " and saved ",
+          create(
+            "strong",
+            { className: "kgpt-value" },
+            `~${this.formatDuration(stats.totalTimeSavedSeconds)}`
+          ),
+          "!"
+        ),
+        create("p", { className: "kgpt-body" }, body),
+        create("div", { className: "kgpt-actions" }, action, later),
+        footer
+      ),
+      confettiCanvas
+    );
+    dialog.setAttribute("aria-labelledby", "kgpt-milestone-title");
+
+    // Chat sites bind Escape too (to stop a reply, for instance) and can cancel
+    // the dialog's own handling, so catch it before they do.
+    const onKeydown = (evt) => {
+      if (evt.key !== "Escape") return;
+      evt.preventDefault();
+      evt.stopImmediatePropagation();
+      dialog.close();
+    };
+    window.addEventListener("keydown", onKeydown, true);
+
+    const stopConfetti = this.startConfetti(confettiCanvas);
+    dialog.addEventListener("close", () => {
+      window.removeEventListener("keydown", onKeydown, true);
+      stopConfetti();
+      dialog.remove();
+    });
+    // The dialog fills the viewport, so a click on it is outside the card.
+    dialog.addEventListener("click", (evt) => {
+      if (evt.target === dialog) dialog.close();
+    });
+    later.addEventListener("click", () => dialog.close());
+    action.addEventListener("click", () => dialog.close());
+
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
+
+  // Draws on a canvas inside the dialog: the library's default canvas would
+  // end up underneath the top layer. Returns a function that stops it.
+  startConfetti(canvas) {
+    const fire = confetti.create(canvas, {
+      resize: true,
+      disableForReducedMotion: true,
+    });
     const duration = 3000;
     const animationEnd = Date.now() + duration;
-    const defaults = {
-      startVelocity: 30,
-      spread: 360,
-      ticks: 60,
-      zIndex: 10000,
-    };
+    const randomInRange = (min, max) => Math.random() * (max - min) + min;
 
-    function randomInRange(min, max) {
-      return Math.random() * (max - min) + min;
-    }
-
-    const interval = setInterval(function () {
+    const interval = setInterval(() => {
       const timeLeft = animationEnd - Date.now();
+      if (timeLeft <= 0) return clearInterval(interval);
 
-      if (timeLeft <= 0) {
-        return clearInterval(interval);
-      }
-
-      const particleCount = 50 * (timeLeft / duration);
-
-      // Since particles fall down, start a bit higher than random
-      confetti(
-        Object.assign({}, defaults, {
-          particleCount,
-          origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 },
-        })
-      );
-      confetti(
-        Object.assign({}, defaults, {
-          particleCount,
-          origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 },
+      [
+        [0.1, 0.3],
+        [0.7, 0.9],
+      ].forEach(([from, to]) =>
+        fire({
+          particleCount: 50 * (timeLeft / duration),
+          startVelocity: 30,
+          spread: 360,
+          ticks: 60,
+          // Since particles fall down, start a bit higher than random
+          origin: { x: randomInRange(from, to), y: Math.random() - 0.2 },
         })
       );
     }, 250);
-  }
 
-  checkDayMilestones() {
-    const installDate = new Date(localStorage.getItem("installDate"));
-    const daysSinceInstall = Math.floor(
-      (new Date() - installDate) / (1000 * 60 * 60 * 24)
-    );
-
-    this.dayMilestones.forEach((days) => {
-      const milestoneId = `day-${days}`;
-      if (
-        daysSinceInstall >= days &&
-        !this.reachedDayMilestones.includes(milestoneId)
-      ) {
-        this.reachedDayMilestones.push(milestoneId);
-        localStorage.setItem(
-          "reachedDayMilestones",
-          JSON.stringify(this.reachedDayMilestones)
-        );
-        this.showMilestonePopup("days", days);
-      }
-    });
-  }
-
-  checkCopyMilestones() {
-    this.copyMilestones.forEach((copies) => {
-      const milestoneId = `copy-${copies}`;
-      if (
-        this.totalCopies >= copies &&
-        !this.reachedCopyMilestones.includes(milestoneId)
-      ) {
-        this.reachedCopyMilestones.push(milestoneId);
-        localStorage.setItem(
-          "reachedCopyMilestones",
-          JSON.stringify(this.reachedCopyMilestones)
-        );
-        this.showMilestonePopup("copies", copies);
-      }
-    });
+    return () => {
+      clearInterval(interval);
+      fire.reset();
+    };
   }
 }
 

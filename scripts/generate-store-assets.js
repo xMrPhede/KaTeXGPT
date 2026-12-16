@@ -5,6 +5,7 @@ const { chromium } = require("@playwright/test");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { pathToFileURL } = require("url");
 const katex = require("../katex.min.js");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -12,6 +13,8 @@ const OUT = path.join(ROOT, "store-assets");
 const EDGE_DIR = path.join(OUT, "edge");
 const FIREFOX_DIR = path.join(OUT, "firefox");
 const SHOTS_DIR = path.join(OUT, "screenshots");
+
+const { version: VERSION } = require("../manifest.json");
 
 const ICON_DATA_URI =
   "data:image/png;base64," +
@@ -149,6 +152,8 @@ function promoSmallHtml() {
       <span class="pill">ChatGPT</span>
       <span class="pill">Gemini</span>
       <span class="pill">Claude</span>
+      <span class="pill">Copilot</span>
+      <span class="pill">NotebookLM</span>
       <span class="pill">DeepSeek</span>
       <span class="pill">Perplexity</span>
     </div>
@@ -205,6 +210,7 @@ function promoLargeHtml() {
       line-height: 1.12;
       letter-spacing: -0.03em;
       margin-bottom: 18px;
+      text-wrap: balance;
     }
     p {
       font-size: 20px;
@@ -215,12 +221,12 @@ function promoLargeHtml() {
     .pills {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
     }
     .pill {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
-      padding: 7px 14px;
+      padding: 6px 11px;
       border-radius: 999px;
       background: rgba(255,255,255,0.1);
       border: 1px solid rgba(255,255,255,0.18);
@@ -297,6 +303,8 @@ function promoLargeHtml() {
         <span class="pill">ChatGPT</span>
         <span class="pill">Gemini</span>
         <span class="pill">Claude</span>
+        <span class="pill">Copilot</span>
+        <span class="pill">NotebookLM</span>
         <span class="pill">DeepSeek</span>
         <span class="pill">Perplexity</span>
       </div>
@@ -516,7 +524,7 @@ function screenshot1Html() {
       </div>
       <div class="brand-chip">
         <img src="${ICON_DATA_URI}" alt="">
-        KaTeXGPT v1.5.1
+        KaTeXGPT v${VERSION}
       </div>
     </div>
     <div class="stage">
@@ -663,94 +671,56 @@ function screenshot2Html() {
   </body></html>`;
 }
 
-function screenshot3Html() {
-  const popupHtmlRaw = fs.readFileSync(path.join(ROOT, "popup.html"), "utf8");
-  const styleMatch = popupHtmlRaw.match(/<style>([\s\S]*?)<\/style>/);
-  const popupCss = styleMatch ? styleMatch[1] : "";
+// Screenshots the real popup.html, so the store listing always matches what
+// ships. Only the extension APIs the popup reads are stubbed.
+async function capturePopup(browser, { colorScheme, storage }) {
+  const page = await browser.newPage({
+    viewport: { width: 288, height: 600 },
+    deviceScaleFactor: 2,
+    colorScheme,
+  });
+  await page.addInitScript(
+    ({ storage, version }) => {
+      window.chrome = {
+        runtime: { getManifest: () => ({ version }) },
+        storage: {
+          local: {
+            get: (keys, done) =>
+              done(Array.isArray(keys) ? storage : { ...keys, ...storage }),
+          },
+          onChanged: { addListener() {} },
+        },
+      };
+    },
+    { storage, version: VERSION }
+  );
+  await page.goto(pathToFileURL(path.join(ROOT, "popup.html")).href);
+  const png = await page.locator("body").screenshot({ animations: "disabled" });
+  await page.close();
+  return `data:image/png;base64,${png.toString("base64")}`;
+}
 
-  const lightPopup = `
-    <div class="popup-frame light">
-      <div class="header">
-        <img src="${ICON_DATA_URI}" alt="">
-        <h1>KaTeXGPT</h1>
-        <span class="version">v1.5.1</span>
-      </div>
-      <div class="section-label">Output format</div>
-      <div class="option checked">
-        <input type="radio" checked>
-        <span class="option-text">
-          <span class="option-name">MathML</span>
-          <span class="option-hint">Editable equations in Word &amp; Google Docs</span>
-        </span>
-      </div>
-      <div class="option">
-        <input type="radio">
-        <span class="option-text">
-          <span class="option-name">LaTeX</span>
-          <span class="option-hint">Raw source for Overleaf, Notion or Markdown</span>
-        </span>
-      </div>
-      <div class="footer">
-        <span class="btn">Report a bug</span>
-        <span class="spacer"></span>
-        <span class="btn">GitHub</span>
-        <span class="btn coffee-btn">Buy me a coffee</span>
-      </div>
-    </div>
-  `;
-
-  const darkPopup = `
-    <div class="popup-frame dark">
-      <div class="header">
-        <img src="${ICON_DATA_URI}" alt="">
-        <h1>KaTeXGPT</h1>
-        <span class="version">v1.5.1</span>
-      </div>
-      <div class="section-label">Output format</div>
-      <div class="option">
-        <input type="radio">
-        <span class="option-text">
-          <span class="option-name">MathML</span>
-          <span class="option-hint">Editable equations in Word &amp; Google Docs</span>
-        </span>
-      </div>
-      <div class="option checked">
-        <input type="radio" checked>
-        <span class="option-text">
-          <span class="option-name">LaTeX</span>
-          <span class="option-hint">Raw source for Overleaf, Notion or Markdown</span>
-        </span>
-      </div>
-      <div id="latex-options" style="display:block">
-        <div class="section-label">Delimiters</div>
-        <div class="chips">
-          <span class="chip checked">$&hellip;$</span>
-          <span class="chip">$$&hellip;$$</span>
-          <span class="chip">\\[&hellip;\\]</span>
-        </div>
-      </div>
-      <div class="footer">
-        <span class="btn">Report a bug</span>
-        <span class="spacer"></span>
-        <span class="btn">GitHub</span>
-        <span class="btn coffee-btn">Buy me a coffee</span>
-      </div>
-    </div>
-  `;
+async function screenshot3Html(browser) {
+  const stats = { totalCopies: 186, totalTimeSavedSeconds: 5040 };
+  const lightPopup = await capturePopup(browser, {
+    colorScheme: "light",
+    storage: { ...stats, outputFormat: "mathml" },
+  });
+  const darkPopup = await capturePopup(browser, {
+    colorScheme: "dark",
+    storage: { ...stats, outputFormat: "latex", latexDelimiter: "dollar" },
+  });
 
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
     ${BASE_CSS}
     body {
       width: 1280px; height: 800px;
       background: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 50%, #f1f5f9 100%);
-      padding: 46px 64px;
+      padding: 40px 64px 36px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
     }
-    .top-title {
-      text-align: center;
-    }
+    .top-title { text-align: center; }
     .top-title h1 {
       font-size: 36px;
       font-weight: 800;
@@ -764,108 +734,41 @@ function screenshot3Html() {
     }
     .showcase {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
-      gap: 64px;
-      flex: 1;
+      gap: 96px;
+      margin-top: 26px;
     }
     .col {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 16px;
+      gap: 14px;
     }
     .col-label {
-      font-size: 14px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+      font-size: 15px;
+      font-weight: 650;
       color: #475569;
     }
-    .popup-frame {
-      width: 356px;
-      padding: 20px;
-      border-radius: 16px;
-      font-size: 14px;
-      line-height: 1.45;
-      box-shadow: 0 24px 55px rgba(15,23,42,0.18);
-    }
-    .popup-frame.light {
-      --bg: #ffffff; --surface: #f7f7f8; --border: #e4e4e7;
-      --text: #18181b; --text-muted: #71717a;
-      --accent: #2563eb; --accent-soft: rgba(37, 99, 235, 0.08);
-      background: var(--bg); color: var(--text); border: 1px solid var(--border);
-    }
-    .popup-frame.dark {
-      --bg: #1c1c1f; --surface: #242428; --border: #35353b;
-      --text: #f4f4f5; --text-muted: #a1a1aa;
-      --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, 0.12);
-      background: var(--bg); color: var(--text); border: 1px solid var(--border);
-    }
-    .popup-frame .header {
-      display: flex; align-items: center; gap: 10px;
-      padding-bottom: 13px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
-    }
-    .popup-frame .header img { width: 28px; height: 28px; border-radius: 6px; }
-    .popup-frame .header h1 { flex: 1; font-size: 15px; font-weight: 600; }
-    .popup-frame .version {
-      padding: 2px 8px; border-radius: 99px; background: var(--surface);
-      border: 1px solid var(--border); color: var(--text-muted); font-size: 11px;
-    }
-    .popup-frame .section-label {
-      margin-bottom: 8px; color: var(--text-muted); font-size: 11px;
-      font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
-    }
-    .popup-frame .option {
-      display: flex; align-items: flex-start; gap: 10px;
-      padding: 10px 12px; margin-bottom: 8px;
-      border: 1px solid var(--border); border-radius: 9px; background: var(--surface);
-    }
-    .popup-frame .option.checked {
-      border-color: var(--accent); background: var(--accent-soft);
-    }
-    .popup-frame .option input { margin-top: 3px; accent-color: var(--accent); }
-    .popup-frame .option-text { display: flex; flex-direction: column; gap: 2px; }
-    .popup-frame .option-name { font-weight: 600; }
-    .popup-frame .option-hint { color: var(--text-muted); font-size: 12px; }
-    .popup-frame #latex-options {
-      margin: 4px 0 0 10px; padding: 10px 0 4px 12px; border-left: 2px solid var(--border);
-    }
-    .popup-frame .chips { display: flex; gap: 6px; }
-    .popup-frame .chip {
-      flex: 1; text-align: center; padding: 7px 4px; border: 1px solid var(--border);
-      border-radius: 7px; background: var(--surface); color: var(--text-muted);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
-    }
-    .popup-frame .chip.checked {
-      border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 600;
-    }
-    .popup-frame .footer {
-      display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-      margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--border);
-    }
-    .popup-frame .btn {
-      display: inline-flex; align-items: center; justify-content: center;
-      padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px;
-      background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600;
-    }
-    .popup-frame .spacer { flex: 1; }
-    .popup-frame .coffee-btn {
-      width: 100%; margin-top: 4px; background: #ffdd00; border-color: #e6c700; color: #18181b;
+    .col img {
+      display: block;
+      width: 300px;
+      border-radius: 14px;
+      box-shadow: 0 0 0 1px rgba(15,23,42,0.1), 0 24px 55px rgba(15,23,42,0.18);
     }
   </style></head><body>
     <div class="top-title">
-      <h1>Switch Instantly Between Word MathML &amp; Raw LaTeX</h1>
-      <p>Choose your output format and LaTeX delimiters right from the extension popup.</p>
+      <h1>Switch Formats and See the Time You Save</h1>
+      <p>Choose MathML or LaTeX, and watch the hours of retyping add up.</p>
     </div>
     <div class="showcase">
       <div class="col">
-        <div class="col-label">Word &amp; Google Docs (MathML)</div>
-        ${lightPopup}
+        <div class="col-label">MathML for Word &amp; Google Docs</div>
+        <img src="${lightPopup}" alt="">
       </div>
       <div class="col">
-        <div class="col-label">Overleaf, Notion &amp; Markdown (LaTeX)</div>
-        ${darkPopup}
+        <div class="col-label">LaTeX for Overleaf, Notion &amp; Markdown</div>
+        <img src="${darkPopup}" alt="">
       </div>
     </div>
   </body></html>`;
@@ -878,6 +781,9 @@ function screenshot4Html() {
     { name: "Claude", host: "claude.ai", color: "#d97757" },
     { name: "DeepSeek", host: "chat.deepseek.com", color: "#4d6bfe" },
     { name: "Perplexity", host: "perplexity.ai", color: "#20b8cd" },
+    { name: "Microsoft Copilot", host: "copilot.com", color: "#0f6cbd" },
+    { name: "Microsoft 365 Copilot", host: "m365.cloud.microsoft", color: "#8661c5" },
+    { name: "NotebookLM", host: "notebook.google.com", color: "#fbbc04" },
   ];
 
   const cards = platforms
@@ -897,7 +803,7 @@ function screenshot4Html() {
       width: 1280px; height: 800px;
       background: linear-gradient(135deg, #0b1120 0%, #172554 100%);
       color: #ffffff;
-      padding: 64px 72px;
+      padding: 56px 72px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -918,10 +824,11 @@ function screenshot4Html() {
       color: #cbd5e1;
       margin-top: 12px;
       max-width: 780px;
+      text-wrap: balance;
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 18px;
     }
     .p-card {
@@ -1049,17 +956,17 @@ async function main() {
     );
     await renderToPng(
       browser,
-      screenshot3Html(),
+      await screenshot3Html(browser),
       1280,
       800,
-      path.join(SHOTS_DIR, "03-popup-mathml-and-latex.png")
+      path.join(SHOTS_DIR, "03-popup-formats-and-time-saved.png")
     );
     await renderToPng(
       browser,
       screenshot4Html(),
       1280,
       800,
-      path.join(SHOTS_DIR, "04-five-ai-platforms.png")
+      path.join(SHOTS_DIR, "04-supported-ai-platforms.png")
     );
   } finally {
     await browser.close();

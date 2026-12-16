@@ -36,8 +36,13 @@
 }
 
 /* Whole-message "Copy for Word" button */
-.kgpt-message {
+[data-kgpt-message] {
   position: relative;
+}
+
+[data-kgpt-message="block"] {
+  /* Beats the host's own utility class, such as Perplexity's .inline */
+  display: block !important;
 }
 
 .kgpt-copy-message {
@@ -53,12 +58,13 @@
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 12px;
   line-height: 1.4;
+  white-space: nowrap;
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.15s ease-in-out;
 }
 
-.kgpt-message:hover .kgpt-copy-message,
+[data-kgpt-message]:hover .kgpt-copy-message,
 .kgpt-copy-message:focus-visible {
   opacity: 0.95;
 }
