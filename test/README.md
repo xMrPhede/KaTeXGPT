@@ -45,7 +45,7 @@ the same equation into Word both ways:
 prose with inline math, display equations, a bullet list, bold text, and a stray
 provider button) and runs `buildMessageHtml` / `buildMessagePlainText` over it.
 
-Mixed text and equations cannot travel as plain text — Word turns a clipboard
+Mixed text and equations cannot travel as plain text: Word turns a clipboard
 that is entirely MathML into one equation. The message copy therefore writes the
 `text/html` flavour with `<math>` embedded, plus a `text/plain` LaTeX fallback.
 
@@ -67,6 +67,15 @@ Testing and serves local HTML fixtures for every provider shape. It checks that
 math already present in the DOM is processed, that whole replies and single
 display equations put Word-ready MathML on the clipboard, and that the hover
 tooltip does not widen ChatGPT's scrollable math wrapper.
+
+- `extension.spec.js`: equation and reply copying on every provider
+- `stats.spec.js`: counters, time saved, migration from `localStorage`, the
+  milestone popup, the toolbar popup and the welcome page
+- `build.spec.js`: the store zips and their per-store review links
+- `fixtures.js`: the extension-loading browser context and the provider markup
+
+The Copilot and NotebookLM fixtures are modelled on publicly documented captures
+of those pages, not on a signed-in session.
 
 ```bash
 npx playwright test

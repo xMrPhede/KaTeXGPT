@@ -12,7 +12,15 @@
     // Minimal stubs so content.js can run outside the extension.
     window.confetti = function () {};
     window.chrome = {
-      storage: { local: { get: (keys, cb) => cb({ outputFormat: "mathml" }) } },
+      storage: {
+        local: {
+          get: (keys, cb) => {
+            const result = { ...keys, outputFormat: "mathml" };
+            return cb ? cb(result) : Promise.resolve(result);
+          },
+          set: () => Promise.resolve(),
+        },
+      },
     };
     // Capture clipboard writes instead of touching the real clipboard.
     window.__copied = null;
@@ -21,6 +29,7 @@
       return Promise.resolve();
     };
   </script>
+  <script src="../store-config.js"></script>
   <script src="../content.js"></script>
 
   <script>

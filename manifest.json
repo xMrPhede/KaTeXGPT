@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "KaTeXGPT - AI to Word Equation Converter. (ChatGPT, Gemini, Claude & More)",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "Converts equations into Word-compatible format with a single click. Perfect for students and researchers!",
   "author": "Federico Granata",
   "permissions": [
@@ -31,7 +31,12 @@
         "https://perplexity.ai/*",
         "https://www.perplexity.ai/*",
         "https://gemini.google.com/*",
-        "https://claude.ai/*"
+        "https://claude.ai/*",
+        "https://copilot.microsoft.com/*",
+        "https://copilot.com/*",
+        "https://m365.cloud.microsoft/*",
+        "https://notebooklm.google.com/*",
+        "https://notebook.google.com/*"
       ],
       "css": [
         "styles.css",
@@ -40,6 +45,7 @@
       "js": [
         "katex.min.js",
         "confetti.js",
+        "store-config.js",
         "content.js"
       ]
     }
@@ -57,7 +63,12 @@
         "https://perplexity.ai/*",
         "https://www.perplexity.ai/*",
         "https://gemini.google.com/*",
-        "https://claude.ai/*"
+        "https://claude.ai/*",
+        "https://copilot.microsoft.com/*",
+        "https://copilot.com/*",
+        "https://m365.cloud.microsoft/*",
+        "https://notebooklm.google.com/*",
+        "https://notebook.google.com/*"
       ]
     }
   ],

@@ -1,4 +1,30 @@
+// 45 -> "45s", 750 -> "12m", 5040 -> "1h 24m"
+const formatTimeSaved = (seconds) => {
+  if (seconds < 60) return `${seconds}s`;
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return [hours && `${hours}h`, minutes && `${minutes}m`]
+    .filter(Boolean)
+    .join(' ');
+};
+
+const showStats = () => {
+  chrome.storage.local.get(
+    { totalCopies: 0, totalTimeSavedSeconds: 0 },
+    ({ totalCopies, totalTimeSavedSeconds }) => {
+      document.getElementById('stat-equations').textContent =
+        totalCopies.toLocaleString('en-US');
+      document.getElementById('stat-time').textContent =
+        formatTimeSaved(totalTimeSavedSeconds);
+    }
+  );
+};
+
 document.addEventListener('DOMContentLoaded', () => {
+  showStats();
+  chrome.storage.onChanged.addListener(showStats);
+  document.getElementById('rate-link').href = KGPT_STORE_CONFIG.reviewUrl;
+
   const versionEl = document.getElementById('version');
   if (versionEl && chrome.runtime?.getManifest) {
     versionEl.textContent = `v${chrome.runtime.getManifest().version}`;
