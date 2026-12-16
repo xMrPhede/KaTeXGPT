@@ -74,8 +74,9 @@ tooltip does not widen ChatGPT's scrollable math wrapper.
 - `build.spec.js`: the store zips and their per-store review links
 - `fixtures.js`: the extension-loading browser context and the provider markup
 
-The Copilot and NotebookLM fixtures are modelled on publicly documented captures
-of those pages, not on a signed-in session.
+The Copilot fixtures are modelled on publicly documented captures of those pages,
+not on a signed-in session. The other providers were compared with their live
+pages on December 16, 2026.
 
 ```bash
 npx playwright test

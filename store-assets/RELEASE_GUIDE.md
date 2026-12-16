@@ -39,9 +39,13 @@ v1.6.0 adds five site matches (`copilot.com`, `copilot.microsoft.com`, `m365.clo
 - **Firefox**: uses the add-on ID (`katexgpt@federicogranata.it`), which AMO resolves to the listing once it is public. Nothing to paste.
 - **Edge**: paste the product ID from the live listing URL into `EDGE_PRODUCT_ID`, then run `npm run build`. Until then the link opens an Edge Add-ons search for KaTeXGPT.
 
-### 3. Check Copilot and NotebookLM while signed in
+### 3. Check Copilot while signed in
 
-The automated tests use local fixtures. On each of the two sites, ask for an equation, then click it, use **Copy for Word** on the reply, and paste both into Word.
+A signed-in Copilot reply is the one thing not yet checked on the live site. On `copilot.com` (and `m365.cloud.microsoft` if you have a work account), ask for an equation, click it, use **Copy for Word** on the reply, and paste both into Word.
+
+Checked on live pages in Microsoft Edge on December 16, 2026, each with a whole reply pasted into Word for Mac: ChatGPT, Claude, Gemini, DeepSeek, Perplexity and NotebookLM (now titled "Gemini Notebook").
+
+**Edge blocks every extension on `copilot.microsoft.com`**, the address signed-out visitors get. KaTeXGPT cannot run there in Edge; it does run on `copilot.com` and `m365.cloud.microsoft`. Chrome has no such block. Expect support questions from Edge users about this.
 
 ### Release notes (all stores)
 
@@ -50,6 +54,8 @@ New in 1.6.0
 - Works on Microsoft Copilot, Microsoft 365 Copilot and NotebookLM. Your browser may ask you to approve these new sites.
 - See how many equations you copied and how much time you saved in the toolbar popup.
 - Fixed a missing space after inline equations when pasting a whole reply into Word.
+- Fixed the "Copy for Word" button on ChatGPT, Gemini and Perplexity, where it was hidden or out of place.
+- Copying keeps working in tabs that were open while the extension updated.
 ```
 
 ---

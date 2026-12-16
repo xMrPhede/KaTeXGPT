@@ -142,6 +142,7 @@ function notebookTurn() {
       <chat-message><div class="to-user-container"><mat-card-content class="message-content">
         <thinking-chain-view>Reading your sources</thinking-chain-view>
         <div class="message-text-content" aria-live="polite"><element-list-renderer>
+          <div class="paragraph heading1" role="heading" aria-level="1"><!----><span>Roots</span></div><!---->
           <div class="paragraph normal"><!----><span>Given </span>${notebookMath(TEX.inline)}<span> </span><b>holds</b><button class="citation-marker"><span>4</span></button></div><!---->
           <div class="paragraph normal"><!---->${notebookMath(TEX.quadratic, true)}</div><!---->
         </element-list-renderer></div>
@@ -192,22 +193,36 @@ const PROVIDERS = [
       pageHtml(`
         <div class="font-claude-response">
           <div class="prose">
-            <p>Given ${math(TEX.inline)}</p>
+            <p>Given ${math(`${TEX.inline}\n`)}</p>
             <div>${math(TEX.quadratic, true)}</div>
           </div>
         </div>`),
   },
   {
+    // The reply spans the whole pane, the text sits in a centred column.
     name: "Gemini",
     url: "https://gemini.google.com/__kgpt_e2e__",
     container: () =>
       pageHtml(`
+        <style>.markdown > * { max-width: 500px; margin-inline: auto }</style>
         <message-content>
           <div class="markdown">
             <p>Given ${math(TEX.inline)}</p>
             <div class="math-block">${math(TEX.quadratic, true)}</div>
           </div>
         </message-content>`),
+  },
+  {
+    // Perplexity lays the reply container out inline around block children.
+    name: "Perplexity",
+    url: "https://www.perplexity.ai/session/__kgpt_e2e__",
+    container: () =>
+      pageHtml(`
+        <style>.inline{display:inline}</style>
+        <div class="prose dark:prose-invert inline" data-renderer="lm">
+          <p>Given <span>${math(TEX.inline)}</span></p>
+          <div>${math(TEX.quadratic, true)}</div>
+        </div>`),
   },
   {
     name: "DeepSeek",

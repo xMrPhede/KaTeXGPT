@@ -73,9 +73,25 @@ class KatexGPT {
     // Stats updates run one at a time so quick successive copies all count.
     this.statsQueue = Promise.resolve();
 
+    this.settings = {};
+    this.watchSettings();
     this.initializeStats();
     this.createCopyTooltip();
     this.enableObserver();
+  }
+
+  // Kept in memory so copying still works in a tab that was open while the
+  // store updated the extension, when chrome.* calls start to throw.
+  watchSettings() {
+    chrome.storage.local
+      .get(["outputFormat", "latexDelimiter"])
+      .then((saved) => (this.settings = { ...saved, ...this.settings }));
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== "local") return;
+      ["outputFormat", "latexDelimiter"].forEach((key) => {
+        if (changes[key]) this.settings[key] = changes[key].newValue;
+      });
+    });
   }
 
   enableObserver() {
@@ -315,13 +331,11 @@ class KatexGPT {
           // Do not interfere with text selection drags
           if (window.getSelection && String(window.getSelection())) return;
 
-          chrome.storage.local.get(["outputFormat", "latexDelimiter"], (result) => {
-            if (result.outputFormat === "latex") {
-              this.handleLatexCopy(equation, result.latexDelimiter);
-            } else {
-              this.handleMathmlCopy(equation);
-            }
-          });
+          if (this.settings.outputFormat === "latex") {
+            this.handleLatexCopy(equation, this.settings.latexDelimiter);
+          } else {
+            this.handleMathmlCopy(equation);
+          }
         },
         true
       );
@@ -338,9 +352,9 @@ class KatexGPT {
       const annotation = katexMathml.querySelector(
         'annotation[encoding="application/x-tex"]'
       );
-      if (annotation && annotation.textContent) {
-        return annotation.textContent;
-      }
+      // Claude ends inline TeX with a newline, which would split "$...$" in two.
+      const tex = annotation?.textContent.trim();
+      if (tex) return tex;
     }
 
     // 2) Common fallbacks used by hosts
@@ -379,7 +393,7 @@ class KatexGPT {
 
     // Explicit source attributes beat aria-label: some hosts put spoken text
     // ("T sub O S") in aria-label rather than TeX.
-    return dataTex || ariaTex || scriptTex || null;
+    return (dataTex || ariaTex || scriptTex || "").trim() || null;
   }
 
   handleLatexCopy(equation, delimiter) {
@@ -781,11 +795,15 @@ class KatexGPT {
     );
 
     roots.forEach((root) => {
-      if (root.dataset.kgptMessage) return;
+      if ("kgptMessage" in root.dataset) return;
       if (!root.querySelector(".katex")) return;
 
-      root.dataset.kgptMessage = "1";
-      root.classList.add("kgpt-message");
+      // Styled through this attribute and not a class: React hosts rewrite the
+      // whole class attribute when a reply finishes streaming. An inline root
+      // (Gemini, Perplexity) is no usable box to position the button in, so
+      // those are laid out as blocks, which their block children imply anyway.
+      root.dataset.kgptMessage =
+        getComputedStyle(root).display === "inline" ? "block" : "";
 
       const btn = document.createElement("button");
       btn.type = "button";
@@ -801,7 +819,22 @@ class KatexGPT {
         true
       );
       root.appendChild(btn);
+      root.addEventListener("mouseenter", () =>
+        this.alignMessageButton(root, btn)
+      );
     });
+  }
+
+  // Gemini's reply element spans the whole pane around a centred text column,
+  // so the button lines up with the text and not with the element.
+  alignMessageButton(root, btn) {
+    const text = root.querySelector(
+      ":is(p, h1, h2, h3, h4, h5, h6):not(table *)"
+    );
+    const gap = text
+      ? root.getBoundingClientRect().right - text.getBoundingClientRect().right
+      : 0;
+    btn.style.right = `${Math.max(0, Math.round(gap))}px`;
   }
 
   handleMessageCopy(root, btn) {
@@ -828,6 +861,19 @@ class KatexGPT {
           ".fai-CopilotMessage__accessibleHeading, thinking-chain-view"
       )
       .forEach((el) => el.remove());
+  }
+
+  // NotebookLM builds headings from divs with role="heading". Word only knows
+  // real heading elements.
+  promoteAriaHeadings(clone) {
+    clone.querySelectorAll('div[role="heading"]').forEach((el) => {
+      const level = Number(el.getAttribute("aria-level")) || 2;
+      const heading = document.createElement(
+        `h${Math.min(Math.max(Math.trunc(level), 1), 6)}`
+      );
+      heading.append(...el.childNodes);
+      el.replaceWith(heading);
+    });
   }
 
   // Angular (Gemini, NotebookLM) leaves empty comments between elements. They
@@ -936,6 +982,7 @@ class KatexGPT {
 
     this.padInlineMathBoundaries(clone);
     this.cleanMessageClone(clone);
+    this.promoteAriaHeadings(clone);
     return clone.innerHTML;
   }
 
@@ -967,6 +1014,9 @@ class KatexGPT {
       if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || "";
       if (node.nodeType !== Node.ELEMENT_NODE) return "";
       const inner = Array.from(node.childNodes).map(walk).join("");
+      if (/^T[DH]$/.test(node.tagName) && node.nextElementSibling) {
+        return `${inner.trim()}\t`;
+      }
       return BLOCK.test(node.tagName) ? `${inner}\n` : inner;
     };
 

@@ -34,7 +34,7 @@ async function copyInline(page) {
 }
 
 async function copyReply(page) {
-  await page.locator(".kgpt-message").hover();
+  await page.locator("[data-kgpt-message]").hover();
   await page.locator(".kgpt-copy-message").click();
   await expect(page.locator(".kgpt-copy-message")).toHaveText("Copied!");
 }
